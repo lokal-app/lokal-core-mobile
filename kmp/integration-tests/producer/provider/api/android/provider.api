@@ -1,0 +1,14 @@
+public final class com/example/callingsdk/metadata/m_provider/CallingProviderSdkInfo {
+	public static final field INSTANCE Lcom/example/callingsdk/metadata/m_provider/CallingProviderSdkInfo;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getIdentity ()Lcom/lokalapps/sdk/core/identity/SdkIdentity;
+	public final fun getModule ()Ljava/lang/String;
+	public final fun getNickname ()Ljava/lang/String;
+	public final fun getVersion ()Ljava/lang/String;
+}
+
+public final class fixture/ProviderCallsKt {
+	public static final fun providerMessage ()V
+	public static final fun readInProvider (Ljava/lang/String;)Ljava/lang/String;
+}
+

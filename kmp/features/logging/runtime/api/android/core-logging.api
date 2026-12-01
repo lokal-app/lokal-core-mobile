@@ -1,0 +1,68 @@
+public abstract interface annotation class com/lokalapps/sdk/core/logging/CompilerLoggingApi : java/lang/annotation/Annotation {
+}
+
+public final class com/lokalapps/sdk/core/logging/Log : com/lokalapps/sdk/core/logging/LokalLogger {
+	public static final field INSTANCE Lcom/lokalapps/sdk/core/logging/Log;
+	public final fun addListener (Lcom/lokalapps/sdk/core/logging/LogListener;)V
+	public fun d (ZLkotlin/jvm/functions/Function0;)V
+	public final fun dFromSdk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;)V
+	public static synthetic fun dFromSdk$default (Lcom/lokalapps/sdk/core/logging/Log;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public fun e (Ljava/lang/Throwable;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;)V
+	public final fun eFromSdk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;)V
+	public static synthetic fun eFromSdk$default (Lcom/lokalapps/sdk/core/logging/Log;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public final fun getCurrentLogger ()Lcom/lokalapps/sdk/core/logging/LokalLogger;
+	public final fun getDefaultLogger ()Lcom/lokalapps/sdk/core/logging/LokalLogger;
+	public fun i (ZLkotlin/jvm/functions/Function0;)V
+	public final fun iFromSdk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;)V
+	public static synthetic fun iFromSdk$default (Lcom/lokalapps/sdk/core/logging/Log;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public fun nonFatal (Ljava/lang/Throwable;Ljava/util/Map;Lkotlin/jvm/functions/Function0;)V
+	public final fun nonFatalFromSdk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;Ljava/util/Map;Lkotlin/jvm/functions/Function0;)V
+	public static synthetic fun nonFatalFromSdk$default (Lcom/lokalapps/sdk/core/logging/Log;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;Ljava/util/Map;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public final fun removeListener (Lcom/lokalapps/sdk/core/logging/LogListener;)V
+	public final fun setAppLinesPrinted (Z)V
+	public final fun setDebugBuild (Z)V
+	public final fun setLogger (Lcom/lokalapps/sdk/core/logging/LokalLogger;)V
+	public final fun setNonFatalReporter (Lkotlin/jvm/functions/Function3;)V
+	public final fun unexpected (Ljava/lang/String;Ljava/util/Map;Ljava/lang/Throwable;Lkotlin/jvm/functions/Function0;)V
+	public static synthetic fun unexpected$default (Lcom/lokalapps/sdk/core/logging/Log;Ljava/lang/String;Ljava/util/Map;Ljava/lang/Throwable;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public final fun unexpectedFromSdk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/Throwable;Lkotlin/jvm/functions/Function0;)V
+	public static synthetic fun unexpectedFromSdk$default (Lcom/lokalapps/sdk/core/logging/Log;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/Throwable;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public fun w (ZLkotlin/jvm/functions/Function0;)V
+	public final fun wFromSdk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;)V
+	public static synthetic fun wFromSdk$default (Lcom/lokalapps/sdk/core/logging/Log;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+}
+
+public final class com/lokalapps/sdk/core/logging/LogLevel : java/lang/Enum {
+	public static final field DEBUG Lcom/lokalapps/sdk/core/logging/LogLevel;
+	public static final field ERROR Lcom/lokalapps/sdk/core/logging/LogLevel;
+	public static final field INFO Lcom/lokalapps/sdk/core/logging/LogLevel;
+	public static final field WARN Lcom/lokalapps/sdk/core/logging/LogLevel;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lokalapps/sdk/core/logging/LogLevel;
+	public static fun values ()[Lcom/lokalapps/sdk/core/logging/LogLevel;
+}
+
+public abstract interface class com/lokalapps/sdk/core/logging/LogListener {
+	public abstract fun onLog (Lcom/lokalapps/sdk/core/logging/LogLevel;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+}
+
+public abstract interface class com/lokalapps/sdk/core/logging/LokalLogger {
+	public abstract fun d (ZLkotlin/jvm/functions/Function0;)V
+	public abstract fun e (Ljava/lang/Throwable;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;)V
+	public abstract fun i (ZLkotlin/jvm/functions/Function0;)V
+	public abstract fun nonFatal (Ljava/lang/Throwable;Ljava/util/Map;Lkotlin/jvm/functions/Function0;)V
+	public abstract fun w (ZLkotlin/jvm/functions/Function0;)V
+}
+
+public final class com/lokalapps/sdk/core/logging/LokalLogger$DefaultImpls {
+	public static synthetic fun d$default (Lcom/lokalapps/sdk/core/logging/LokalLogger;ZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static synthetic fun e$default (Lcom/lokalapps/sdk/core/logging/LokalLogger;Ljava/lang/Throwable;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static synthetic fun i$default (Lcom/lokalapps/sdk/core/logging/LokalLogger;ZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static synthetic fun nonFatal$default (Lcom/lokalapps/sdk/core/logging/LokalLogger;Ljava/lang/Throwable;Ljava/util/Map;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static synthetic fun w$default (Lcom/lokalapps/sdk/core/logging/LokalLogger;ZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+}
+
+public final class com/lokalapps/sdk/core/logging/UnexpectedState : java/lang/IllegalStateException {
+	public fun <init> (Ljava/lang/String;)V
+}
+

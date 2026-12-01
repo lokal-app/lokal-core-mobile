@@ -1,0 +1,120 @@
+public final class com/lokalapps/sdk/core/permissions/AppSettings : com/lokalapps/sdk/core/permissions/PermissionSetting {
+	public static final field INSTANCE Lcom/lokalapps/sdk/core/permissions/AppSettings;
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface annotation class com/lokalapps/sdk/core/permissions/CoreModuleApi : java/lang/annotation/Annotation {
+}
+
+public final class com/lokalapps/sdk/core/permissions/FullScreenSetting : java/lang/Enum, com/lokalapps/sdk/core/permissions/PermissionSetting {
+	public static final field ANDROID_FULL_SCREEN_INTENTS Lcom/lokalapps/sdk/core/permissions/FullScreenSetting;
+	public static final field VIVO_LOCK_SCREEN_DISPLAY Lcom/lokalapps/sdk/core/permissions/FullScreenSetting;
+	public static final field XIAOMI_SHOW_ON_LOCK_SCREEN Lcom/lokalapps/sdk/core/permissions/FullScreenSetting;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lokalapps/sdk/core/permissions/FullScreenSetting;
+	public static fun values ()[Lcom/lokalapps/sdk/core/permissions/FullScreenSetting;
+}
+
+public abstract class com/lokalapps/sdk/core/permissions/Permission {
+	public static final field Companion Lcom/lokalapps/sdk/core/permissions/Permission$Companion;
+	public synthetic fun <init> (Lcom/lokalapps/sdk/core/permissions/PermissionKind;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getName ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lokalapps/sdk/core/permissions/Permission$Companion {
+	public final fun getEntries ()Ljava/util/List;
+}
+
+public final class com/lokalapps/sdk/core/permissions/Permission$FullScreen : com/lokalapps/sdk/core/permissions/Permission {
+	public static final field INSTANCE Lcom/lokalapps/sdk/core/permissions/Permission$FullScreen;
+	public synthetic fun setting$com_lokalapps_sdk_core_core_permissions (Lcom/lokalapps/sdk/core/permissions/PermissionSetting;)Lcom/lokalapps/sdk/core/permissions/PermissionSetting;
+}
+
+public final class com/lokalapps/sdk/core/permissions/Permission$Microphone : com/lokalapps/sdk/core/permissions/Permission {
+	public static final field INSTANCE Lcom/lokalapps/sdk/core/permissions/Permission$Microphone;
+	public synthetic fun setting$com_lokalapps_sdk_core_core_permissions (Lcom/lokalapps/sdk/core/permissions/PermissionSetting;)Lcom/lokalapps/sdk/core/permissions/PermissionSetting;
+}
+
+public final class com/lokalapps/sdk/core/permissions/Permission$Notifications : com/lokalapps/sdk/core/permissions/Permission {
+	public static final field INSTANCE Lcom/lokalapps/sdk/core/permissions/Permission$Notifications;
+	public synthetic fun setting$com_lokalapps_sdk_core_core_permissions (Lcom/lokalapps/sdk/core/permissions/PermissionSetting;)Lcom/lokalapps/sdk/core/permissions/PermissionSetting;
+}
+
+public abstract interface class com/lokalapps/sdk/core/permissions/PermissionGuide {
+	public abstract fun onStep (Lcom/lokalapps/sdk/core/permissions/PermissionStep;Lcom/lokalapps/sdk/core/permissions/StepDecision;)V
+}
+
+public final class com/lokalapps/sdk/core/permissions/PermissionKind : java/lang/Enum {
+	public static final field FULL_SCREEN Lcom/lokalapps/sdk/core/permissions/PermissionKind;
+	public static final field MICROPHONE Lcom/lokalapps/sdk/core/permissions/PermissionKind;
+	public static final field NOTIFICATIONS Lcom/lokalapps/sdk/core/permissions/PermissionKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lokalapps/sdk/core/permissions/PermissionKind;
+	public static fun values ()[Lcom/lokalapps/sdk/core/permissions/PermissionKind;
+}
+
+public abstract interface class com/lokalapps/sdk/core/permissions/PermissionModule {
+	public abstract fun request (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun state (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lokalapps/sdk/core/permissions/PermissionModulesKt {
+	public static final fun unavailablePermission (Lcom/lokalapps/sdk/core/permissions/PermissionKind;Ljava/lang/String;Ljava/util/Map;Lkotlin/jvm/functions/Function0;)Lcom/lokalapps/sdk/core/permissions/SystemPermissionState;
+}
+
+public abstract interface class com/lokalapps/sdk/core/permissions/PermissionSetting {
+}
+
+public final class com/lokalapps/sdk/core/permissions/PermissionState : java/lang/Enum {
+	public static final field DENIED Lcom/lokalapps/sdk/core/permissions/PermissionState;
+	public static final field GRANTED Lcom/lokalapps/sdk/core/permissions/PermissionState;
+	public static final field UNAVAILABLE Lcom/lokalapps/sdk/core/permissions/PermissionState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lokalapps/sdk/core/permissions/PermissionState;
+	public static fun values ()[Lcom/lokalapps/sdk/core/permissions/PermissionState;
+}
+
+public abstract class com/lokalapps/sdk/core/permissions/PermissionStep {
+	public synthetic fun <init> (Lcom/lokalapps/sdk/core/permissions/Permission;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPermission ()Lcom/lokalapps/sdk/core/permissions/Permission;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lokalapps/sdk/core/permissions/PermissionStep$OpenSettings : com/lokalapps/sdk/core/permissions/PermissionStep {
+	public fun <init> (Lcom/lokalapps/sdk/core/permissions/Permission;Lcom/lokalapps/sdk/core/permissions/PermissionSetting;)V
+	public final fun getSetting ()Lcom/lokalapps/sdk/core/permissions/PermissionSetting;
+}
+
+public final class com/lokalapps/sdk/core/permissions/PermissionStep$ShowDialog : com/lokalapps/sdk/core/permissions/PermissionStep {
+	public fun <init> (Lcom/lokalapps/sdk/core/permissions/Permission;)V
+}
+
+public final class com/lokalapps/sdk/core/permissions/Permissions {
+	public static final field INSTANCE Lcom/lokalapps/sdk/core/permissions/Permissions;
+	public final fun nextStep (Lcom/lokalapps/sdk/core/permissions/Permission;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun provide (Lcom/lokalapps/sdk/core/permissions/PermissionKind;Lcom/lokalapps/sdk/core/permissions/PermissionModule;)V
+	public final fun request (Lcom/lokalapps/sdk/core/permissions/Permission;Lcom/lokalapps/sdk/core/permissions/PermissionGuide;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun request (Lcom/lokalapps/sdk/core/permissions/Permission;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun request (Lcom/lokalapps/sdk/core/permissions/Permission;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun state (Lcom/lokalapps/sdk/core/permissions/Permission;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun takeStep (Lcom/lokalapps/sdk/core/permissions/PermissionStep;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lokalapps/sdk/core/permissions/StepDecision {
+	public final fun proceed ()V
+	public final fun stop ()V
+}
+
+public final class com/lokalapps/sdk/core/permissions/SystemPermissionState : java/lang/Enum {
+	public static final field BLOCKED Lcom/lokalapps/sdk/core/permissions/SystemPermissionState;
+	public static final field CAN_ASK Lcom/lokalapps/sdk/core/permissions/SystemPermissionState;
+	public static final field GRANTED Lcom/lokalapps/sdk/core/permissions/SystemPermissionState;
+	public static final field UNAVAILABLE Lcom/lokalapps/sdk/core/permissions/SystemPermissionState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lokalapps/sdk/core/permissions/SystemPermissionState;
+	public static fun values ()[Lcom/lokalapps/sdk/core/permissions/SystemPermissionState;
+}
+

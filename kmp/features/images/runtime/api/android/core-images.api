@@ -1,0 +1,9 @@
+public final class com/lokalapps/sdk/core/images/RemoteImages {
+	public static final field DEFAULT_MAX_BYTES I
+	public static final field INSTANCE Lcom/lokalapps/sdk/core/images/RemoteImages;
+	public final fun cached (Ljava/lang/String;I)Landroid/graphics/Bitmap;
+	public final fun getDEFAULT_TIMEOUT-UwyO8pc ()J
+	public final fun load-zkXUZaI (Ljava/lang/String;IIJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun load-zkXUZaI$default (Lcom/lokalapps/sdk/core/images/RemoteImages;Ljava/lang/String;IIJLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+

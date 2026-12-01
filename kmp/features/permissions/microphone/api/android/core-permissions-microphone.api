@@ -1,0 +1,5 @@
+public final class com/lokalapps/sdk/core/permissions/microphone/MicrophonePermission {
+	public static final field INSTANCE Lcom/lokalapps/sdk/core/permissions/microphone/MicrophonePermission;
+	public final fun install ()V
+}
+

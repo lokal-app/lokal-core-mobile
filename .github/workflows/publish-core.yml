@@ -1,0 +1,62 @@
+name: Publish Core to Maven Central
+
+# A core-v<version> tag publishes Core <version> to Maven Central and releases it. scripts/release-core.sh pushes
+# that tag. A release can't be changed or removed afterwards.
+#
+# Run by hand (Actions > this workflow > Run workflow), it only uploads: Central checks the files and holds them, to
+# be dropped, or released, in the Central Portal (Publishing > Deployments). Use it to try a change to publishing.
+#
+# Needs these repository secrets: MAVEN_CENTRAL_USERNAME, MAVEN_CENTRAL_PASSWORD (a Central Portal user token for the
+# com.lokalapps namespace), GPG_SIGNING_KEY (the armored private key), GPG_KEY_ID, GPG_KEY_PASSWORD.
+on:
+  push:
+    tags:
+      - 'core-v*'
+  workflow_dispatch:
+
+concurrency: publish-core
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    # The iOS targets, and their simulator tests, need Xcode.
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: kmp
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Check the tag is this commit's version
+        if: github.ref_type == 'tag'
+        run: |
+          version="$(sed -n 's/^coreSdkVersion=//p' gradle.properties)"
+          if [ "$GITHUB_REF_NAME" != "core-v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME is on a commit whose coreSdkVersion is $version. Release with scripts/release-core.sh."
+            exit 1
+          fi
+
+      - name: Test and check the API
+        run: ./gradlew test checkKotlinAbi
+
+      - name: Publish
+        run: ./gradlew ${{ github.ref_type == 'tag' && 'publishAndReleaseToMavenCentral' || 'publishToMavenCentral' }} --no-configuration-cache
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.GPG_KEY_ID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_KEY_PASSWORD }}

@@ -1,0 +1,54 @@
+public abstract interface class com/lokalapps/sdk/core/app/ActivityListener {
+	public abstract fun onCreated (Landroid/app/Activity;Landroid/os/Bundle;)V
+	public abstract fun onDestroyed (Landroid/app/Activity;)V
+	public abstract fun onPaused (Landroid/app/Activity;)V
+	public abstract fun onResumed (Landroid/app/Activity;)V
+	public abstract fun onStarted (Landroid/app/Activity;)V
+	public abstract fun onStopped (Landroid/app/Activity;)V
+}
+
+public final class com/lokalapps/sdk/core/app/ActivityListener$DefaultImpls {
+	public static fun onCreated (Lcom/lokalapps/sdk/core/app/ActivityListener;Landroid/app/Activity;Landroid/os/Bundle;)V
+	public static fun onDestroyed (Lcom/lokalapps/sdk/core/app/ActivityListener;Landroid/app/Activity;)V
+	public static fun onPaused (Lcom/lokalapps/sdk/core/app/ActivityListener;Landroid/app/Activity;)V
+	public static fun onResumed (Lcom/lokalapps/sdk/core/app/ActivityListener;Landroid/app/Activity;)V
+	public static fun onStarted (Lcom/lokalapps/sdk/core/app/ActivityListener;Landroid/app/Activity;)V
+	public static fun onStopped (Lcom/lokalapps/sdk/core/app/ActivityListener;Landroid/app/Activity;)V
+}
+
+public final class com/lokalapps/sdk/core/app/HostApp {
+	public static final field INSTANCE Lcom/lokalapps/sdk/core/app/HostApp;
+	public final fun addActivityListener (Lcom/lokalapps/sdk/core/app/ActivityListener;)V
+	public final fun addIntentListener (Lcom/lokalapps/sdk/core/app/IntentListener;)V
+	public final fun getApplication ()Landroid/app/Application;
+	public final fun getCurrentActivity ()Landroid/app/Activity;
+	public final fun manifestValue (Ljava/lang/String;)Ljava/lang/String;
+	public final fun newIntent (Landroid/content/Intent;)V
+	public final fun removeActivityListener (Lcom/lokalapps/sdk/core/app/ActivityListener;)V
+	public final fun removeIntentListener (Lcom/lokalapps/sdk/core/app/IntentListener;)V
+	public final fun whenActivityVisible (Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class com/lokalapps/sdk/core/app/HostAppInitializer : androidx/startup/Initializer {
+	public fun <init> ()V
+	public synthetic fun create (Landroid/content/Context;)Ljava/lang/Object;
+	public fun create (Landroid/content/Context;)V
+	public fun dependencies ()Ljava/util/List;
+}
+
+public abstract interface class com/lokalapps/sdk/core/app/IntentListener {
+	public abstract fun onIntent (Landroid/content/Intent;)V
+}
+
+public abstract class com/lokalapps/sdk/core/app/SdkInitializer : androidx/startup/Initializer {
+	public fun <init> ()V
+	public final fun create (Landroid/content/Context;)Ljava/lang/Object;
+	public abstract fun dependencies ()Ljava/util/List;
+	protected abstract fun start (Landroid/content/Context;)Ljava/lang/Object;
+}
+
+public final class com/lokalapps/sdk/core/app/SettingsLauncher {
+	public static final field INSTANCE Lcom/lokalapps/sdk/core/app/SettingsLauncher;
+	public final fun open (Landroid/app/Activity;Landroid/content/Intent;Lkotlin/jvm/functions/Function0;)Ljava/lang/AutoCloseable;
+}
+

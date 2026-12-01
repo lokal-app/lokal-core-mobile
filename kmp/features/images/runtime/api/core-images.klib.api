@@ -1,0 +1,18 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, iosX64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.lokalapps.sdk.core:core-images>
+final object com.lokalapps.sdk.core.images/RemoteImages { // com.lokalapps.sdk.core.images/RemoteImages|null[0]
+    final const val DEFAULT_MAX_BYTES // com.lokalapps.sdk.core.images/RemoteImages.DEFAULT_MAX_BYTES|{}DEFAULT_MAX_BYTES[0]
+        final fun <get-DEFAULT_MAX_BYTES>(): kotlin/Int // com.lokalapps.sdk.core.images/RemoteImages.DEFAULT_MAX_BYTES.<get-DEFAULT_MAX_BYTES>|<get-DEFAULT_MAX_BYTES>(){}[0]
+
+    final val DEFAULT_TIMEOUT // com.lokalapps.sdk.core.images/RemoteImages.DEFAULT_TIMEOUT|{}DEFAULT_TIMEOUT[0]
+        final fun <get-DEFAULT_TIMEOUT>(): kotlin.time/Duration // com.lokalapps.sdk.core.images/RemoteImages.DEFAULT_TIMEOUT.<get-DEFAULT_TIMEOUT>|<get-DEFAULT_TIMEOUT>(){}[0]
+
+    final fun cached(kotlin/String, kotlin/Int): platform.UIKit/UIImage? // com.lokalapps.sdk.core.images/RemoteImages.cached|cached(kotlin.String;kotlin.Int){}[0]
+    final suspend fun load(kotlin/String, kotlin/Int, kotlin/Int = ..., kotlin.time/Duration = ...): platform.UIKit/UIImage? // com.lokalapps.sdk.core.images/RemoteImages.load|load(kotlin.String;kotlin.Int;kotlin.Int;kotlin.time.Duration){}[0]
+}

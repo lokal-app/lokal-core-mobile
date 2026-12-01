@@ -1,0 +1,40 @@
+// @lokal-app/react-native-core's JS API. `core` is the package itself, `plugin` is
+// @lokal-app/react-native-core/plugin/build, for SDK packages' config plugins.
+// Written by `npm run api:update`. Within a release line a line here is only ever added.
+core class JsObjectCache<T>
+core class LokalLogger
+core const LokalCore
+core constructor JsObjectCache<T>()
+core function bridgeJsonText(value: unknown): string
+core member JsObjectCache.get(id: string): T | undefined
+core member JsObjectCache.getOrCreate(id: string, create: () => T): T
+core member JsObjectCache.release(id: string): void
+core member LokalCore.answerQuestions<P>(key: string, answerer: QuestionAnswerer<P> | null): boolean
+core member LokalCore.permissionState(permission: Permission): Promise<PermissionState>
+core member LokalCore.requestPermission<P extends Permission>(permission: P, onStep?: (step: PermissionStep<P>) => boolean | Promise<boolean>): Promise<PermissionState>
+core member LokalCore.setAppLinesPrinted(printed: boolean): void
+core member LokalCore.setLogger(logger: LokalLogger | null): void
+core member LokalLogger.addCallDListener(listener: (call: LokalLoggerMessageCall) => void): LokalSubscription
+core member LokalLogger.addCallEListener(listener: (call: LokalLoggerErrorCall) => void): LokalSubscription
+core member LokalLogger.addCallIListener(listener: (call: LokalLoggerMessageCall) => void): LokalSubscription
+core member LokalLogger.addCallNonFatalListener(listener: (call: LokalLoggerNonFatalCall) => void): LokalSubscription
+core member LokalLogger.addCallWListener(listener: (call: LokalLoggerMessageCall) => void): LokalSubscription
+core member LokalLogger.destroy(): void
+core static LokalLogger.create(): LokalLogger
+core type AppSettings
+core type FullScreenSetting
+core type LokalLogError
+core type LokalLoggerErrorCall
+core type LokalLoggerMessageCall
+core type LokalLoggerNonFatalCall
+core type LokalSubscription
+core type Permission
+core type PermissionSettingOf
+core type PermissionState
+core type PermissionStep
+core type QuestionAnswerer
+plugin const withLokalSdk(config: ExpoConfig, props: LokalSdk): ExpoConfig
+plugin function readDeepLink(value: unknown, label: string): DeepLink | undefined
+plugin function setDeepLink(manifest: AndroidManifest, key: string, link?: DeepLink): AndroidManifest
+plugin type DeepLink
+plugin type LokalSdk

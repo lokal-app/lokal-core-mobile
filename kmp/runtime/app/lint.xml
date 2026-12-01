@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- SdkInitializer is abstract, so it can't be listed in the manifest. Core's real hook, HostAppInitializer, is still checked. -->
+    <issue id="EnsureInitializerMetadata">
+        <ignore path="src/androidMain/kotlin/com/lokalapps/sdk/core/app/SdkInitializer.kt" />
+    </issue>
+</lint>

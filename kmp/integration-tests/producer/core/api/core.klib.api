@@ -1,0 +1,27 @@
+// Klib ABI Dump
+// Targets: [iosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.example.callingsdk:core>
+final object com.example.callingsdk.metadata.m_core/CallingCoreSdkInfo { // com.example.callingsdk.metadata.m_core/CallingCoreSdkInfo|null[0]
+    final val id // com.example.callingsdk.metadata.m_core/CallingCoreSdkInfo.id|{}id[0]
+        final fun <get-id>(): kotlin/String // com.example.callingsdk.metadata.m_core/CallingCoreSdkInfo.id.<get-id>|<get-id>(){}[0]
+    final val identity // com.example.callingsdk.metadata.m_core/CallingCoreSdkInfo.identity|{}identity[0]
+        final fun <get-identity>(): com.lokalapps.sdk.core.identity/SdkIdentity // com.example.callingsdk.metadata.m_core/CallingCoreSdkInfo.identity.<get-identity>|<get-identity>(){}[0]
+    final val module // com.example.callingsdk.metadata.m_core/CallingCoreSdkInfo.module|{}module[0]
+        final fun <get-module>(): kotlin/String // com.example.callingsdk.metadata.m_core/CallingCoreSdkInfo.module.<get-module>|<get-module>(){}[0]
+    final val nickname // com.example.callingsdk.metadata.m_core/CallingCoreSdkInfo.nickname|{}nickname[0]
+        final fun <get-nickname>(): kotlin/String // com.example.callingsdk.metadata.m_core/CallingCoreSdkInfo.nickname.<get-nickname>|<get-nickname>(){}[0]
+    final val version // com.example.callingsdk.metadata.m_core/CallingCoreSdkInfo.version|{}version[0]
+        final fun <get-version>(): kotlin/String // com.example.callingsdk.metadata.m_core/CallingCoreSdkInfo.version.<get-version>|<get-version>(){}[0]
+}
+
+final fun fixture/coreMessage() // fixture/coreMessage|coreMessage(){}[0]
+final fun fixture/fatal(kotlin/Throwable) // fixture/fatal|fatal(kotlin.Throwable){}[0]
+final fun fixture/lambdaReference(): kotlin/Function2<kotlin/Boolean, kotlin/Function0<kotlin/String>, kotlin/Unit> // fixture/lambdaReference|lambdaReference(){}[0]
+final fun fixture/lazyMessage() // fixture/lazyMessage|lazyMessage(){}[0]
+final fun fixture/namedArguments() // fixture/namedArguments|namedArguments(){}[0]
+final fun fixture/saveInCore(kotlin/String, kotlin/String?) // fixture/saveInCore|saveInCore(kotlin.String;kotlin.String?){}[0]

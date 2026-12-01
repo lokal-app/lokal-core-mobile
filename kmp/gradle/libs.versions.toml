@@ -1,0 +1,30 @@
+[versions]
+kotlin = "2.4.10"
+published-kotlin-baseline = "2.1.20"
+commons-compress = "1.28.0"
+agp = "9.2.1"
+androidx-startup = "1.2.0"
+androidx-activity = "1.10.1"
+coroutines = "1.10.2"
+serialization = "1.9.0"
+maven-publish = "0.37.0"
+
+[libraries]
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+# The engine behind Kotlin's ABI validation, used by the root build to dump the Android target it does not see.
+kotlin-abi-tools = { module = "org.jetbrains.kotlin:abi-tools", version.ref = "kotlin" }
+kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "published-kotlin-baseline" }
+commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
+androidx-startup = { module = "androidx.startup:startup-runtime", version.ref = "androidx-startup" }
+androidx-activity = { module = "androidx.activity:activity", version.ref = "androidx-activity" }
+coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+
+[plugins]
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+# Publishes every module to Maven Central: sources and javadoc jars, the POM Central asks for, signing, the upload.
+maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "maven-publish" }

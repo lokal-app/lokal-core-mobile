@@ -1,0 +1,64 @@
+name: CI
+
+# Every pull request and every push to main: all of Core's tests with the API check, and the React Native package's
+# tests.
+#
+# Core's job runs on a Mac: the iOS targets, their simulator tests and the iOS half of the API check need Xcode.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # main's rules require the kotlin and react-native jobs by these names.
+  kotlin:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: kmp
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # The Gradle and compiler plugins' tests, and every module's common, Android and iOS simulator tests.
+      - name: Test and check the API
+        run: ./gradlew test checkKotlinAbi
+
+  react-native:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: react-native
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: react-native/package-lock.json
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Test
+        run: npm --workspace @lokal-app/react-native-core test

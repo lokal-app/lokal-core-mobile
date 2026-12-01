@@ -1,0 +1,10 @@
+package fixture
+import com.lokalapps.sdk.core.logging.Log
+import com.lokalapps.sdk.core.settings.SdkSettings
+
+fun coreMessage() { Log.d { "core" } }
+fun namedArguments() { Log.e(tag = "original", forceLog = true) { "error" } }
+fun fatal(error: Throwable) { Log.nonFatal(error, mapOf("detail" to "kept")) { "nonFatal" } }
+fun lazyMessage() { Log.i { error("Filtered message was evaluated") } }
+fun lambdaReference(): (Boolean, () -> String) -> Unit = { force, message -> Log.w(force, message) }
+fun saveInCore(key: String, value: String?) = SdkSettings.setString(key, value)

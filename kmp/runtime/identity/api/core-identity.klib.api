@@ -1,0 +1,20 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, iosX64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.lokalapps.sdk.core:core-identity>
+final class com.lokalapps.sdk.core.identity/SdkIdentity { // com.lokalapps.sdk.core.identity/SdkIdentity|null[0]
+    constructor <init>(kotlin/String, kotlin/String) // com.lokalapps.sdk.core.identity/SdkIdentity.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+    final val id // com.lokalapps.sdk.core.identity/SdkIdentity.id|{}id[0]
+        final fun <get-id>(): kotlin/String // com.lokalapps.sdk.core.identity/SdkIdentity.id.<get-id>|<get-id>(){}[0]
+    final val nickname // com.lokalapps.sdk.core.identity/SdkIdentity.nickname|{}nickname[0]
+        final fun <get-nickname>(): kotlin/String // com.lokalapps.sdk.core.identity/SdkIdentity.nickname.<get-nickname>|<get-nickname>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.lokalapps.sdk.core.identity/SdkIdentity.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.lokalapps.sdk.core.identity/SdkIdentity.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.lokalapps.sdk.core.identity/SdkIdentity.toString|toString(){}[0]
+}

@@ -1,0 +1,32 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+expoModule {
+  canBePublished false
+}
+
+// No Java or Kotlin JVM target here. This module inlines Expo's module DSL (ModuleDefinition, OnCreate, ...), so it
+// can't target a lower JVM than expo-modules-core, which sets none either: React Native's plugin, or the app, decides
+// for both. A target written here can differ from Expo's, and a lower one fails the build ("Cannot inline bytecode
+// built with JVM target 21 into bytecode that is being built with JVM target 17").
+android {
+  namespace 'com.lokalapps.sdk.core.reactnative'
+}
+
+// The config plugin adds this project to settings.gradle during prebuild.
+if (rootProject.findProject(':lokal-kmp') == null) {
+  throw new GradleException(
+    "@lokal-app/react-native-core: project ':lokal-kmp' is missing. " +
+      "Add \"@lokal-app/react-native-core\" to the plugins in app.json and run npx expo prebuild."
+  )
+}
+
+dependencies {
+  // api: SDK packages use the JSON helpers, whose signatures use the KMP host's JSON types.
+  api project(':lokal-kmp')
+  // ReactApplication, to start React Native when native needs JS (JsEvents). React Native's plugin sets the version.
+  implementation 'com.facebook.react:react-android'
+  testImplementation 'junit:junit:4.13.2'
+}

@@ -1,0 +1,23 @@
+// Klib ABI Dump
+// Targets: [iosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.example.callingsdk:provider>
+final object com.example.callingsdk.metadata.m_provider/CallingProviderSdkInfo { // com.example.callingsdk.metadata.m_provider/CallingProviderSdkInfo|null[0]
+    final val id // com.example.callingsdk.metadata.m_provider/CallingProviderSdkInfo.id|{}id[0]
+        final fun <get-id>(): kotlin/String // com.example.callingsdk.metadata.m_provider/CallingProviderSdkInfo.id.<get-id>|<get-id>(){}[0]
+    final val identity // com.example.callingsdk.metadata.m_provider/CallingProviderSdkInfo.identity|{}identity[0]
+        final fun <get-identity>(): com.lokalapps.sdk.core.identity/SdkIdentity // com.example.callingsdk.metadata.m_provider/CallingProviderSdkInfo.identity.<get-identity>|<get-identity>(){}[0]
+    final val module // com.example.callingsdk.metadata.m_provider/CallingProviderSdkInfo.module|{}module[0]
+        final fun <get-module>(): kotlin/String // com.example.callingsdk.metadata.m_provider/CallingProviderSdkInfo.module.<get-module>|<get-module>(){}[0]
+    final val nickname // com.example.callingsdk.metadata.m_provider/CallingProviderSdkInfo.nickname|{}nickname[0]
+        final fun <get-nickname>(): kotlin/String // com.example.callingsdk.metadata.m_provider/CallingProviderSdkInfo.nickname.<get-nickname>|<get-nickname>(){}[0]
+    final val version // com.example.callingsdk.metadata.m_provider/CallingProviderSdkInfo.version|{}version[0]
+        final fun <get-version>(): kotlin/String // com.example.callingsdk.metadata.m_provider/CallingProviderSdkInfo.version.<get-version>|<get-version>(){}[0]
+}
+
+final fun fixture/providerMessage() // fixture/providerMessage|providerMessage(){}[0]
+final fun fixture/readInProvider(kotlin/String): kotlin/String? // fixture/readInProvider|readInProvider(kotlin.String){}[0]

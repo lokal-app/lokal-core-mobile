@@ -1,0 +1,12 @@
+{
+  "name": "lokal-core-react-native",
+  "version": "0.0.1",
+  "private": true,
+  "workspaces": [
+    "lokal-core-expo-sdk",
+    "expo-consumer"
+  ],
+  "scripts": {
+    "prebuild": "npm --workspace lokal-core-expo-consumer run prebuild"
+  }
+}

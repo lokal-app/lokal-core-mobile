@@ -1,0 +1,69 @@
+package fixture
+
+import com.lokalapps.sdk.core.logging.*
+import com.lokalapps.sdk.core.identity.SdkIdentity
+import com.lokalapps.sdk.core.CoreSdkInfo
+import com.lokalapps.sdk.core.settings.SdkSettings
+import com.example.callingsdk.metadata.m_core.SdkInfo as CoreInfo
+import com.example.callingsdk.metadata.m_provider.SdkInfo as ProviderInfo
+import kotlin.test.*
+
+class ProducerIntegrationTest {
+    @AfterTest fun reset() = Log.setLogger(null)
+    @Test fun compiledCallsUseOneConsumerLoggerAndPreserveArguments() {
+        val nickname = System.getProperty("expectedNickname")
+        val disabled = System.getProperty("identifierDisabled").toBoolean()
+        val prefix = if (disabled) "" else "[$nickname] "
+        val providerPrefix = if (disabled && !System.getProperty("providerEnabled").toBoolean()) "" else "[$nickname] "
+        val messages = mutableListOf<String>()
+        val failure = IllegalStateException("failure")
+        Log.setLogger(object : LokalLogger {
+            override fun d(forceLog: Boolean, message: () -> String) { assertFalse(forceLog); messages += message() }
+            override fun i(forceLog: Boolean, message: () -> String) { messages += message() }
+            override fun w(forceLog: Boolean, message: () -> String) { messages += message() }
+            override fun e(err: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) {
+                assertNull(err); assertEquals("original", tag); assertTrue(forceLog); messages += message()
+            }
+            override fun nonFatal(throwable: Throwable, extras: Map<String, String>, message: () -> String) {
+                assertSame(failure, throwable); lastExtras = extras; messages += message()
+            }
+        })
+        coreMessage(); providerMessage(); namedArguments(); fatal(failure)
+        lambdaReference()(false) { "reference" }
+        assertEquals(listOf("${prefix}core", "${providerPrefix}provider", "${prefix}error", "${prefix}nonFatal", "${prefix}reference"), messages)
+        if (disabled) assertEquals(mapOf("detail" to "kept"), lastExtras)
+        else {
+            assertEquals("com.example.callingsdk", lastExtras["sdk"])
+            assertEquals(nickname, lastExtras["sdkNickname"])
+            assertEquals(":core", lastExtras["sdkModule"])
+        }
+        assertEquals(SdkIdentity("com.example.callingsdk", nickname), CoreInfo.identity)
+        assertEquals(CoreInfo.identity, ProviderInfo.identity)
+        assertEquals("1.0.0", CoreInfo.version)
+        assertEquals(CoreInfo.version, ProviderInfo.version)
+        assertEquals("core", CoreSdkInfo.identity.nickname)
+    }
+    private var lastExtras: Map<String, String> = emptyMap()
+    @Test fun filteringKeepsMessageLazy() { lazyMessage() }
+    /** Settings always use the SDK's own store, shared by its modules, even with the logging prefix off. */
+    @Test fun settingsUseTheSdksOwnStore() {
+        val store = SdkSettings.named("com.example.callingsdk")
+        val otherStore = SdkSettings.named("com.example.paymentsdk")
+        try {
+            saveInCore("first-key", "first-value")
+            saveInCore("second-key", "second-value")
+            assertEquals("first-value", readInProvider("first-key"))
+            assertEquals("second-value", readInProvider("second-key"))
+            assertEquals("first-value", store.string("first-key"))
+            assertEquals("second-value", store.string("second-key"))
+            assertNull(otherStore.string("first-key"))
+            assertNull(otherStore.string("second-key"))
+            saveInCore("first-key", null)
+            assertNull(readInProvider("first-key"))
+            assertEquals("second-value", readInProvider("second-key"))
+        } finally {
+            saveInCore("first-key", null)
+            saveInCore("second-key", null)
+        }
+    }
+}

@@ -1,0 +1,9 @@
+package = com.lokalapps.sdk.core.logging.oslog
+language = Objective-C
+headers = os/log.h
+---
+// os_log needs its format as a constant in the binary's own log-string section; a format passed in from Kotlin is
+// not one, and the unified log shows "<compose failure>" instead of the line. This C wrapper holds the constant.
+static inline void lokal_os_log(os_log_t log, os_log_type_t type, const char *message) {
+    os_log_with_type(log, type, "%{public}s", message);
+}

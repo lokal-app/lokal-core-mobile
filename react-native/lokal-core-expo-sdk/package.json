@@ -1,0 +1,52 @@
+{
+  "name": "@lokal-app/react-native-core",
+  "version": "0.1.0-alpha.4",
+  "license": "Apache-2.0",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lokal-app/lokal-core-mobile.git",
+    "directory": "react-native/lokal-core-expo-sdk"
+  },
+  "lokalCoreSdk": {
+    "nativeVersion": "0.1.0-alpha.4"
+  },
+  "main": "build/index.js",
+  "types": "build/index.d.ts",
+  "files": [
+    "README.md",
+    "build",
+    "api",
+    "android/build.gradle",
+    "android/src/main",
+    "ios",
+    "expo-module.config.json",
+    "app.plugin.js",
+    "plugin/build",
+    "kmp-host/src",
+    "kmp-host/build.gradle.kts",
+    "kmp-host/settings.gradle.kts",
+    "kmp-host/gradle.properties",
+    "kmp-host/gradlew",
+    "kmp-host/gradlew.bat",
+    "kmp-host/gradle/wrapper"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p plugin",
+    "api:check": "node scripts/js-api.js",
+    "api:update": "npm run build && node scripts/js-api.js --update",
+    "test": "npm run build && npm run api:check && tsc -p plugin/tsconfig.test.json && node --test 'plugin/test-build/*.test.js' scripts/js-api.test.js",
+    "prepare": "npm run build",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "expo": "*",
+    "react-native": "*"
+  },
+  "devDependencies": {
+    "@types/node": "~22.18.0",
+    "typescript": "~5.9.3"
+  }
+}

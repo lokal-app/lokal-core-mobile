@@ -1,0 +1,13 @@
+# Changelog
+
+What changed in each release of Core and its React Native package, `@lokal-app/react-native-core`. The two share one version.
+
+Versions follow [Semantic Versioning](https://semver.org). Within a major version Core's public API only grows.
+
+## Unreleased
+
+The first public release will be 1.0.0, on Maven Central under the group `com.lokalapps.sdk.core`.
+
+- Logging, settings, permissions, remote images and SDK identity, for Android and iOS.
+- Gradle plugins that build several Kotlin Multiplatform SDKs into one app.
+- The Expo package Lokal SDKs' React Native packages build on.

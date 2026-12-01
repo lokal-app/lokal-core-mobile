@@ -1,0 +1,16 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, iosX64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.lokalapps.sdk.core:core-app>
+final class com.lokalapps.sdk.core.app/ReturnWatch { // com.lokalapps.sdk.core.app/ReturnWatch|null[0]
+    final fun cancel() // com.lokalapps.sdk.core.app/ReturnWatch.cancel|cancel(){}[0]
+}
+
+final object com.lokalapps.sdk.core.app/HostApp { // com.lokalapps.sdk.core.app/HostApp|null[0]
+    final fun onReturnAfterLeaving(kotlin.time/Duration, kotlin/Function1<kotlin/Boolean, kotlin/Unit>): com.lokalapps.sdk.core.app/ReturnWatch // com.lokalapps.sdk.core.app/HostApp.onReturnAfterLeaving|onReturnAfterLeaving(kotlin.time.Duration;kotlin.Function1<kotlin.Boolean,kotlin.Unit>){}[0]
+    final fun topViewController(): platform.UIKit/UIViewController? // com.lokalapps.sdk.core.app/HostApp.topViewController|topViewController(){}[0]
+}

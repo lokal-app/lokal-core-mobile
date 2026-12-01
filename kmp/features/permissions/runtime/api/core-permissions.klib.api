@@ -1,0 +1,130 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, iosX64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.lokalapps.sdk.core:core-permissions>
+open annotation class com.lokalapps.sdk.core.permissions/CoreModuleApi : kotlin/Annotation { // com.lokalapps.sdk.core.permissions/CoreModuleApi|null[0]
+    constructor <init>() // com.lokalapps.sdk.core.permissions/CoreModuleApi.<init>|<init>(){}[0]
+}
+
+final enum class com.lokalapps.sdk.core.permissions/FullScreenSetting : com.lokalapps.sdk.core.permissions/PermissionSetting, kotlin/Enum<com.lokalapps.sdk.core.permissions/FullScreenSetting> { // com.lokalapps.sdk.core.permissions/FullScreenSetting|null[0]
+    enum entry ANDROID_FULL_SCREEN_INTENTS // com.lokalapps.sdk.core.permissions/FullScreenSetting.ANDROID_FULL_SCREEN_INTENTS|null[0]
+    enum entry VIVO_LOCK_SCREEN_DISPLAY // com.lokalapps.sdk.core.permissions/FullScreenSetting.VIVO_LOCK_SCREEN_DISPLAY|null[0]
+    enum entry XIAOMI_SHOW_ON_LOCK_SCREEN // com.lokalapps.sdk.core.permissions/FullScreenSetting.XIAOMI_SHOW_ON_LOCK_SCREEN|null[0]
+
+    final val entries // com.lokalapps.sdk.core.permissions/FullScreenSetting.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.lokalapps.sdk.core.permissions/FullScreenSetting> // com.lokalapps.sdk.core.permissions/FullScreenSetting.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.lokalapps.sdk.core.permissions/FullScreenSetting // com.lokalapps.sdk.core.permissions/FullScreenSetting.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.lokalapps.sdk.core.permissions/FullScreenSetting> // com.lokalapps.sdk.core.permissions/FullScreenSetting.values|values#static(){}[0]
+}
+
+final enum class com.lokalapps.sdk.core.permissions/PermissionKind : kotlin/Enum<com.lokalapps.sdk.core.permissions/PermissionKind> { // com.lokalapps.sdk.core.permissions/PermissionKind|null[0]
+    enum entry FULL_SCREEN // com.lokalapps.sdk.core.permissions/PermissionKind.FULL_SCREEN|null[0]
+    enum entry MICROPHONE // com.lokalapps.sdk.core.permissions/PermissionKind.MICROPHONE|null[0]
+    enum entry NOTIFICATIONS // com.lokalapps.sdk.core.permissions/PermissionKind.NOTIFICATIONS|null[0]
+
+    final val entries // com.lokalapps.sdk.core.permissions/PermissionKind.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.lokalapps.sdk.core.permissions/PermissionKind> // com.lokalapps.sdk.core.permissions/PermissionKind.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.lokalapps.sdk.core.permissions/PermissionKind // com.lokalapps.sdk.core.permissions/PermissionKind.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.lokalapps.sdk.core.permissions/PermissionKind> // com.lokalapps.sdk.core.permissions/PermissionKind.values|values#static(){}[0]
+}
+
+final enum class com.lokalapps.sdk.core.permissions/PermissionState : kotlin/Enum<com.lokalapps.sdk.core.permissions/PermissionState> { // com.lokalapps.sdk.core.permissions/PermissionState|null[0]
+    enum entry DENIED // com.lokalapps.sdk.core.permissions/PermissionState.DENIED|null[0]
+    enum entry GRANTED // com.lokalapps.sdk.core.permissions/PermissionState.GRANTED|null[0]
+    enum entry UNAVAILABLE // com.lokalapps.sdk.core.permissions/PermissionState.UNAVAILABLE|null[0]
+
+    final val entries // com.lokalapps.sdk.core.permissions/PermissionState.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.lokalapps.sdk.core.permissions/PermissionState> // com.lokalapps.sdk.core.permissions/PermissionState.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.lokalapps.sdk.core.permissions/PermissionState // com.lokalapps.sdk.core.permissions/PermissionState.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.lokalapps.sdk.core.permissions/PermissionState> // com.lokalapps.sdk.core.permissions/PermissionState.values|values#static(){}[0]
+}
+
+final enum class com.lokalapps.sdk.core.permissions/SystemPermissionState : kotlin/Enum<com.lokalapps.sdk.core.permissions/SystemPermissionState> { // com.lokalapps.sdk.core.permissions/SystemPermissionState|null[0]
+    enum entry BLOCKED // com.lokalapps.sdk.core.permissions/SystemPermissionState.BLOCKED|null[0]
+    enum entry CAN_ASK // com.lokalapps.sdk.core.permissions/SystemPermissionState.CAN_ASK|null[0]
+    enum entry GRANTED // com.lokalapps.sdk.core.permissions/SystemPermissionState.GRANTED|null[0]
+    enum entry UNAVAILABLE // com.lokalapps.sdk.core.permissions/SystemPermissionState.UNAVAILABLE|null[0]
+
+    final val entries // com.lokalapps.sdk.core.permissions/SystemPermissionState.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.lokalapps.sdk.core.permissions/SystemPermissionState> // com.lokalapps.sdk.core.permissions/SystemPermissionState.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.lokalapps.sdk.core.permissions/SystemPermissionState // com.lokalapps.sdk.core.permissions/SystemPermissionState.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.lokalapps.sdk.core.permissions/SystemPermissionState> // com.lokalapps.sdk.core.permissions/SystemPermissionState.values|values#static(){}[0]
+}
+
+abstract interface <#A: com.lokalapps.sdk.core.permissions/PermissionSetting> com.lokalapps.sdk.core.permissions/PermissionGuide { // com.lokalapps.sdk.core.permissions/PermissionGuide|null[0]
+    abstract fun onStep(com.lokalapps.sdk.core.permissions/PermissionStep<#A>, com.lokalapps.sdk.core.permissions/StepDecision) // com.lokalapps.sdk.core.permissions/PermissionGuide.onStep|onStep(com.lokalapps.sdk.core.permissions.PermissionStep<1:0>;com.lokalapps.sdk.core.permissions.StepDecision){}[0]
+}
+
+abstract interface com.lokalapps.sdk.core.permissions/PermissionModule { // com.lokalapps.sdk.core.permissions/PermissionModule|null[0]
+    abstract suspend fun request(): com.lokalapps.sdk.core.permissions/SystemPermissionState // com.lokalapps.sdk.core.permissions/PermissionModule.request|request(){}[0]
+    abstract suspend fun state(): com.lokalapps.sdk.core.permissions/SystemPermissionState // com.lokalapps.sdk.core.permissions/PermissionModule.state|state(){}[0]
+}
+
+sealed interface com.lokalapps.sdk.core.permissions/PermissionSetting // com.lokalapps.sdk.core.permissions/PermissionSetting|null[0]
+
+final class com.lokalapps.sdk.core.permissions/StepDecision { // com.lokalapps.sdk.core.permissions/StepDecision|null[0]
+    final fun proceed() // com.lokalapps.sdk.core.permissions/StepDecision.proceed|proceed(){}[0]
+    final fun stop() // com.lokalapps.sdk.core.permissions/StepDecision.stop|stop(){}[0]
+}
+
+sealed class <#A: out com.lokalapps.sdk.core.permissions/PermissionSetting> com.lokalapps.sdk.core.permissions/Permission { // com.lokalapps.sdk.core.permissions/Permission|null[0]
+    final val name // com.lokalapps.sdk.core.permissions/Permission.name|{}name[0]
+        final fun <get-name>(): kotlin/String // com.lokalapps.sdk.core.permissions/Permission.name.<get-name>|<get-name>(){}[0]
+
+    open fun toString(): kotlin/String // com.lokalapps.sdk.core.permissions/Permission.toString|toString(){}[0]
+
+    final object Companion { // com.lokalapps.sdk.core.permissions/Permission.Companion|null[0]
+        final val entries // com.lokalapps.sdk.core.permissions/Permission.Companion.entries|{}entries[0]
+            final fun <get-entries>(): kotlin.collections/List<com.lokalapps.sdk.core.permissions/Permission<com.lokalapps.sdk.core.permissions/PermissionSetting>> // com.lokalapps.sdk.core.permissions/Permission.Companion.entries.<get-entries>|<get-entries>(){}[0]
+    }
+
+    final object FullScreen : com.lokalapps.sdk.core.permissions/Permission<com.lokalapps.sdk.core.permissions/FullScreenSetting> // com.lokalapps.sdk.core.permissions/Permission.FullScreen|null[0]
+
+    final object Microphone : com.lokalapps.sdk.core.permissions/Permission<com.lokalapps.sdk.core.permissions/AppSettings> // com.lokalapps.sdk.core.permissions/Permission.Microphone|null[0]
+
+    final object Notifications : com.lokalapps.sdk.core.permissions/Permission<com.lokalapps.sdk.core.permissions/AppSettings> // com.lokalapps.sdk.core.permissions/Permission.Notifications|null[0]
+}
+
+sealed class <#A: out com.lokalapps.sdk.core.permissions/PermissionSetting> com.lokalapps.sdk.core.permissions/PermissionStep { // com.lokalapps.sdk.core.permissions/PermissionStep|null[0]
+    final val permission // com.lokalapps.sdk.core.permissions/PermissionStep.permission|{}permission[0]
+        final fun <get-permission>(): com.lokalapps.sdk.core.permissions/Permission<#A> // com.lokalapps.sdk.core.permissions/PermissionStep.permission.<get-permission>|<get-permission>(){}[0]
+
+    open fun equals(kotlin/Any?): kotlin/Boolean // com.lokalapps.sdk.core.permissions/PermissionStep.equals|equals(kotlin.Any?){}[0]
+    open fun hashCode(): kotlin/Int // com.lokalapps.sdk.core.permissions/PermissionStep.hashCode|hashCode(){}[0]
+    open fun toString(): kotlin/String // com.lokalapps.sdk.core.permissions/PermissionStep.toString|toString(){}[0]
+
+    final class <#A1: out com.lokalapps.sdk.core.permissions/PermissionSetting> OpenSettings : com.lokalapps.sdk.core.permissions/PermissionStep<#A1> { // com.lokalapps.sdk.core.permissions/PermissionStep.OpenSettings|null[0]
+        constructor <init>(com.lokalapps.sdk.core.permissions/Permission<#A1>, #A1) // com.lokalapps.sdk.core.permissions/PermissionStep.OpenSettings.<init>|<init>(com.lokalapps.sdk.core.permissions.Permission<1:0>;1:0){}[0]
+
+        final val setting // com.lokalapps.sdk.core.permissions/PermissionStep.OpenSettings.setting|{}setting[0]
+            final fun <get-setting>(): #A1 // com.lokalapps.sdk.core.permissions/PermissionStep.OpenSettings.setting.<get-setting>|<get-setting>(){}[0]
+    }
+
+    final class <#A1: out com.lokalapps.sdk.core.permissions/PermissionSetting> ShowDialog : com.lokalapps.sdk.core.permissions/PermissionStep<#A1> { // com.lokalapps.sdk.core.permissions/PermissionStep.ShowDialog|null[0]
+        constructor <init>(com.lokalapps.sdk.core.permissions/Permission<#A1>) // com.lokalapps.sdk.core.permissions/PermissionStep.ShowDialog.<init>|<init>(com.lokalapps.sdk.core.permissions.Permission<1:0>){}[0]
+    }
+}
+
+final object com.lokalapps.sdk.core.permissions/AppSettings : com.lokalapps.sdk.core.permissions/PermissionSetting { // com.lokalapps.sdk.core.permissions/AppSettings|null[0]
+    final fun toString(): kotlin/String // com.lokalapps.sdk.core.permissions/AppSettings.toString|toString(){}[0]
+}
+
+final object com.lokalapps.sdk.core.permissions/Permissions { // com.lokalapps.sdk.core.permissions/Permissions|null[0]
+    final fun provide(com.lokalapps.sdk.core.permissions/PermissionKind, com.lokalapps.sdk.core.permissions/PermissionModule) // com.lokalapps.sdk.core.permissions/Permissions.provide|provide(com.lokalapps.sdk.core.permissions.PermissionKind;com.lokalapps.sdk.core.permissions.PermissionModule){}[0]
+    final suspend fun <#A1: com.lokalapps.sdk.core.permissions/PermissionSetting> nextStep(com.lokalapps.sdk.core.permissions/Permission<#A1>): com.lokalapps.sdk.core.permissions/PermissionStep<#A1>? // com.lokalapps.sdk.core.permissions/Permissions.nextStep|nextStep(com.lokalapps.sdk.core.permissions.Permission<0:0>){0§<com.lokalapps.sdk.core.permissions.PermissionSetting>}[0]
+    final suspend fun <#A1: com.lokalapps.sdk.core.permissions/PermissionSetting> request(com.lokalapps.sdk.core.permissions/Permission<#A1>, com.lokalapps.sdk.core.permissions/PermissionGuide<#A1>): com.lokalapps.sdk.core.permissions/PermissionState // com.lokalapps.sdk.core.permissions/Permissions.request|request(com.lokalapps.sdk.core.permissions.Permission<0:0>;com.lokalapps.sdk.core.permissions.PermissionGuide<0:0>){0§<com.lokalapps.sdk.core.permissions.PermissionSetting>}[0]
+    final suspend fun <#A1: com.lokalapps.sdk.core.permissions/PermissionSetting> request(com.lokalapps.sdk.core.permissions/Permission<#A1>, kotlin.coroutines/SuspendFunction1<com.lokalapps.sdk.core.permissions/PermissionStep<#A1>, kotlin/Boolean>): com.lokalapps.sdk.core.permissions/PermissionState // com.lokalapps.sdk.core.permissions/Permissions.request|request(com.lokalapps.sdk.core.permissions.Permission<0:0>;kotlin.coroutines.SuspendFunction1<com.lokalapps.sdk.core.permissions.PermissionStep<0:0>,kotlin.Boolean>){0§<com.lokalapps.sdk.core.permissions.PermissionSetting>}[0]
+    final suspend fun request(com.lokalapps.sdk.core.permissions/Permission<*>): com.lokalapps.sdk.core.permissions/PermissionState // com.lokalapps.sdk.core.permissions/Permissions.request|request(com.lokalapps.sdk.core.permissions.Permission<*>){}[0]
+    final suspend fun state(com.lokalapps.sdk.core.permissions/Permission<*>): com.lokalapps.sdk.core.permissions/PermissionState // com.lokalapps.sdk.core.permissions/Permissions.state|state(com.lokalapps.sdk.core.permissions.Permission<*>){}[0]
+    final suspend fun takeStep(com.lokalapps.sdk.core.permissions/PermissionStep<*>): com.lokalapps.sdk.core.permissions/PermissionState // com.lokalapps.sdk.core.permissions/Permissions.takeStep|takeStep(com.lokalapps.sdk.core.permissions.PermissionStep<*>){}[0]
+}
+
+final fun com.lokalapps.sdk.core.permissions/unavailablePermission(com.lokalapps.sdk.core.permissions/PermissionKind, kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/String>, kotlin/Function0<kotlin/String>): com.lokalapps.sdk.core.permissions/SystemPermissionState // com.lokalapps.sdk.core.permissions/unavailablePermission|unavailablePermission(com.lokalapps.sdk.core.permissions.PermissionKind;kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.Function0<kotlin.String>){}[0]

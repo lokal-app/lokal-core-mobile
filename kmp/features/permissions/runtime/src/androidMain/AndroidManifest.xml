@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- vivo's permission manager, read for its full-screen switches (VendorFullScreen). Android 11 and newer hide it otherwise. -->
+    <queries>
+        <provider android:authorities="com.vivo.permissionmanager.provider.permission" />
+    </queries>
+    <application>
+        <!-- Shows the system's permission prompt over the app's screen, then closes (RuntimePermissions). -->
+        <activity
+            android:name="com.lokalapps.sdk.core.permissions.PermissionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>
+</manifest>

@@ -1,0 +1,47 @@
+# Contributing
+
+Core is the shared base of Lokal's mobile SDKs, so a change here reaches every SDK and every app that uses one. Bug reports and fixes are welcome. For a new feature or a change to the public API, please open an issue first, so we can agree on the shape before you write it.
+
+## Build and test
+
+You need JDK 17 or newer, Android SDK 36, Xcode and Node. The [README](README.md#build-locally) has the commands. In short:
+
+```sh
+cd kmp
+./gradlew test checkKotlinAbi
+```
+
+```sh
+cd react-native
+npm install
+npm --workspace @lokal-app/react-native-core test
+```
+
+`test` runs the Gradle plugins' tests and every module's common, Android and iOS simulator tests. Without a Mac, the iOS tests and the iOS half of the API check can't run (use `checkAndroidAbi` for the Android half); CI runs all of it on every pull request.
+
+## The public API
+
+Core's public API is written to the `api/` folders, and the checks fail when the code and those files disagree. SDKs are compiled against a released Core and run on a later one, so within a major version the API only grows: a line may be added, never removed or changed.
+
+After a deliberate change to the API, update the files and commit them with the change:
+
+```sh
+cd kmp && ./gradlew updateKotlinAbi
+```
+
+```sh
+cd react-native && npm --workspace @lokal-app/react-native-core run api:update
+```
+
+Read the diff. An added line is fine. A removed or changed line can only go into the next major version.
+
+## Pull requests
+
+- Branch from `main`, and keep a pull request to one change.
+- Add or update tests for what you change.
+- CI must pass: the Kotlin and React Native checks run on every pull request.
+- Add a line to [CHANGELOG.md](CHANGELOG.md) under **Unreleased** when the change is one a user of Core would notice.
+
+## Licence
+
+Core is under the [Apache License 2.0](LICENSE). By contributing, you agree your contribution is under the same licence.

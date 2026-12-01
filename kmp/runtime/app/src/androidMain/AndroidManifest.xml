@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <!-- Core's startup hook. SDK modules add their own hooks to this same provider. -->
+        <provider android:name="androidx.startup.InitializationProvider" android:authorities="${applicationId}.androidx-startup" android:exported="false" tools:node="merge">
+            <meta-data android:name="com.lokalapps.sdk.core.app.HostAppInitializer" android:value="androidx.startup" />
+        </provider>
+    </application>
+</manifest>

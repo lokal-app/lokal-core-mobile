@@ -1,0 +1,37 @@
+# Gradle and Kotlin generated files (all modules)
+.gradle/
+.kotlin/
+build/
+
+# Local machine configuration and credentials
+local.properties
+.env
+.env.*
+!.env.example
+!.env.sample
+.aws/
+*.jks
+*.keystore
+*.p12
+*.pfx
+
+# IDE and operating system files
+.idea/
+*.iml
+.DS_Store
+
+# JVM crash reports and heap dumps
+hs_err_pid*.log
+replay_pid*.log
+*.hprof
+
+# Android native build intermediates
+.cxx/
+.externalNativeBuild/
+
+# Local Xcode and SwiftPM state
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.swiftpm/
+/docs/payment-adoption-plan.md

@@ -1,0 +1,5 @@
+public final class com/lokalapps/sdk/core/CoreSdkInfo {
+	public static final field INSTANCE Lcom/lokalapps/sdk/core/CoreSdkInfo;
+	public final fun getIdentity ()Lcom/lokalapps/sdk/core/identity/SdkIdentity;
+}
+

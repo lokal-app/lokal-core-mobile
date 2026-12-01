@@ -1,0 +1,12 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, iosX64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.lokalapps.sdk.core:core-runtime>
+final object com.lokalapps.sdk.core/CoreSdkInfo { // com.lokalapps.sdk.core/CoreSdkInfo|null[0]
+    final val identity // com.lokalapps.sdk.core/CoreSdkInfo.identity|{}identity[0]
+        final fun <get-identity>(): com.lokalapps.sdk.core.identity/SdkIdentity // com.lokalapps.sdk.core/CoreSdkInfo.identity.<get-identity>|<get-identity>(){}[0]
+}

@@ -1,0 +1,29 @@
+node_modules/
+
+# Build output: the TypeScript build, the KMP host and the Android module.
+build/
+.gradle/
+.kotlin/
+.cxx/
+
+# Compiled plugin tests.
+lokal-core-expo-sdk/plugin/test-build/
+
+# The test app's native projects: expo prebuild makes them.
+expo-consumer/android/
+expo-consumer/ios/
+
+# The KMP host's settings and build for the test app's iOS build.
+.lokal-kmp/
+
+# Expo and Metro state
+.expo/
+.metro-health-check*
+
+# Local machine configuration
+local.properties
+
+# IDE and operating system files
+.idea/
+*.iml
+.DS_Store

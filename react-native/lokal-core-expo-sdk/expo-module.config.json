@@ -1,0 +1,13 @@
+{
+  "platforms": ["android", "apple"],
+  "android": {
+    "modules": [
+      "com.lokalapps.sdk.core.reactnative.LokalCoreModule",
+      "com.lokalapps.sdk.core.reactnative.logging.LokalCoreLoggerModule"
+    ]
+  },
+  "apple": {
+    "modules": ["LokalCoreModule", "LokalCoreLoggerModule"],
+    "appDelegateSubscribers": ["LokalCoreAppDelegateSubscriber"]
+  }
+}
