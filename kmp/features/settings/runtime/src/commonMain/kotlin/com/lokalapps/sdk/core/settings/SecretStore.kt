@@ -121,6 +121,9 @@ internal const val RETRIED_EVENT = "secrets_retried"
 internal const val UNAVAILABLE_EVENT = "secrets_unavailable"
 internal const val LOST_EVENT = "secrets_lost"
 
+/** Android only, and reported by its cipher each time it happens: the Keystore's key was replaced. */
+internal const val KEY_REPLACED_EVENT = "secrets_key_replaced"
+
 /**
  * Secrets kept in memory, for tests. It has no lock of its own: [SdkSecrets.keepInMemory] runs it one call at a time,
  * where the platforms' vaults lock themselves.

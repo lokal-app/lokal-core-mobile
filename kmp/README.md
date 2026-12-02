@@ -289,6 +289,7 @@ Core reports each kind of trouble as a non-fatal of its own, once per app run, s
 | `secrets_retried` | The keystore was busy and answered on a later try. The SDK got its answer | `store`, `tries`, `error` |
 | `secrets_unavailable` | The keystore didn't answer in three tries | `store`, `tries`, `error` |
 | `secrets_lost` | A secret couldn't be decrypted any more and was removed | `store`, `key`, `error` |
+| `secrets_key_replaced` | Android: the Keystore's key couldn't be used any more and Core made a new one. Every SDK's saved secrets on that phone are lost; each read of one then reports `secrets_lost`. Reported each time it happens | `error` |
 
 ## Images (`core-images`)
 
