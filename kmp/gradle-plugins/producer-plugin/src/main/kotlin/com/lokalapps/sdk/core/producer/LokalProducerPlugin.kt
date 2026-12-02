@@ -115,7 +115,7 @@ abstract class LokalSdkExtension {
 
 /** The link and run tasks of a module's iOS tests. Leaving a link task enabled would still fail the build. */
 private val IOS_TEST_TASKS = listOf(
-    "linkDebugTestIosX64", "linkDebugTestIosArm64", "linkDebugTestIosSimulatorArm64", "iosX64Test", "iosSimulatorArm64Test",
+    "linkDebugTestIosArm64", "linkDebugTestIosSimulatorArm64", "iosSimulatorArm64Test",
 )
 
 /** Whether a test source set under [src] (`src/<name>Test/kotlin`) has a `@Test`. A text check: it needn't compile anything. */

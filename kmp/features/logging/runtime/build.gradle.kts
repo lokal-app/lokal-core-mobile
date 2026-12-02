@@ -24,7 +24,7 @@ kotlin {
         withHostTest {}
     }
     // oslog: a C wrapper that gives os_log the constant format it needs (PlatformLog.ios.kt).
-    listOf(iosX64(), iosArm64(), iosSimulatorArm64()).forEach { it.compilations.getByName("main").cinterops.create("oslog") }
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { it.compilations.getByName("main").cinterops.create("oslog") }
 
     sourceSets {
         commonMain.dependencies { implementation(libs.kotlin.stdlib) }

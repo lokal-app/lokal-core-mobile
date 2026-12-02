@@ -20,7 +20,7 @@ Within a line of versions (`0.<minor>` before 1.0, the major version after), Cor
 | | |
 |---|---|
 | Android | `minSdk` 24, compiled with SDK 36 |
-| iOS | 16.0 or newer; 16.4 with the React Native package |
+| iOS | 16.0 or newer; 16.4 with the React Native package. Devices, and the simulator on Apple Silicon Macs: there is no build for the Intel simulator. |
 | Kotlin | An SDK built on Core: exactly the Kotlin version Core is built with (`kotlin` in [`kmp/gradle/libs.versions.toml`](kmp/gradle/libs.versions.toml)). An Android app: Kotlin 2.1 or newer. |
 | To build this repository | JDK 17 or newer, Android SDK 36, Xcode, Node |
 

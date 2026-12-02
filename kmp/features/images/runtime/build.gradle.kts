@@ -26,7 +26,6 @@ kotlin {
         // Unit tests reach Android's LruCache and BitmapFactory through RemoteImages; stubs return null there.
         withHostTest { isReturnDefaultValues = true }
     }
-    iosX64()
     iosArm64()
     iosSimulatorArm64()
 
