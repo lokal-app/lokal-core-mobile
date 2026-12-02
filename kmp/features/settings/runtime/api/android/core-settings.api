@@ -3,7 +3,27 @@ public abstract interface annotation class com/lokalapps/sdk/core/settings/Compi
 
 public final class com/lokalapps/sdk/core/settings/SdkSettings {
 	public static final field INSTANCE Lcom/lokalapps/sdk/core/settings/SdkSettings;
+	public final fun boolean (Ljava/lang/String;)Ljava/lang/Boolean;
+	public final fun booleanFromSdk (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Boolean;
+	public final fun clear ()V
+	public final fun clearFromSdk (Ljava/lang/String;)V
+	public final fun double (Ljava/lang/String;)Ljava/lang/Double;
+	public final fun doubleFromSdk (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Double;
+	public final fun int (Ljava/lang/String;)Ljava/lang/Integer;
+	public final fun intFromSdk (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Integer;
+	public final fun keys ()Ljava/util/Set;
+	public final fun keysFromSdk (Ljava/lang/String;)Ljava/util/Set;
+	public final fun long (Ljava/lang/String;)Ljava/lang/Long;
+	public final fun longFromSdk (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Long;
 	public final fun named (Ljava/lang/String;)Lcom/lokalapps/sdk/core/settings/SdkSettingsStore;
+	public final fun setBoolean (Ljava/lang/String;Ljava/lang/Boolean;)V
+	public final fun setBooleanFromSdk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;)V
+	public final fun setDouble (Ljava/lang/String;Ljava/lang/Double;)V
+	public final fun setDoubleFromSdk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;)V
+	public final fun setInt (Ljava/lang/String;Ljava/lang/Integer;)V
+	public final fun setIntFromSdk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;)V
+	public final fun setLong (Ljava/lang/String;Ljava/lang/Long;)V
+	public final fun setLongFromSdk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;)V
 	public final fun setString (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun setStringFromSdk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public final fun string (Ljava/lang/String;)Ljava/lang/String;
@@ -11,8 +31,21 @@ public final class com/lokalapps/sdk/core/settings/SdkSettings {
 }
 
 public final class com/lokalapps/sdk/core/settings/SdkSettingsStore {
+	public final fun boolean (Ljava/lang/String;)Ljava/lang/Boolean;
+	public final fun clear ()V
+	public final fun double (Ljava/lang/String;)Ljava/lang/Double;
 	public final fun getName ()Ljava/lang/String;
+	public final fun int (Ljava/lang/String;)Ljava/lang/Integer;
+	public final fun keys ()Ljava/util/Set;
+	public final fun long (Ljava/lang/String;)Ljava/lang/Long;
+	public final fun setBoolean (Ljava/lang/String;Ljava/lang/Boolean;)V
+	public final fun setDouble (Ljava/lang/String;Ljava/lang/Double;)V
+	public final fun setInt (Ljava/lang/String;Ljava/lang/Integer;)V
+	public final fun setLong (Ljava/lang/String;Ljava/lang/Long;)V
 	public final fun setString (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun string (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public abstract interface annotation class com/lokalapps/sdk/core/settings/SettingsToolingApi : java/lang/annotation/Annotation {
 }
 

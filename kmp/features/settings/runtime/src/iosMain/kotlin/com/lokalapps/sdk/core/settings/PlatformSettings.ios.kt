@@ -2,17 +2,23 @@ package com.lokalapps.sdk.core.settings
 
 import platform.Foundation.NSUserDefaults
 
-/** The app's standard UserDefaults, with an unambiguous namespace for each store and key. */
+/**
+ * One UserDefaults suite per store ([settingsFile]), as Android has one file: an SDK's values are a file of their
+ * own, apart from the app's standard defaults and from other SDKs', and clearing a store removes that file's values.
+ */
 internal actual object PlatformSettings {
-    private val defaults get() = NSUserDefaults.standardUserDefaults
-
-    actual fun string(store: String, key: String): String? = defaults.stringForKey(settingsKey(store, key))
+    actual fun string(store: String, key: String): String? = defaults(store).stringForKey(key)
 
     actual fun setString(store: String, key: String, value: String?) {
-        val storageKey = settingsKey(store, key)
-        if (value == null) defaults.removeObjectForKey(storageKey) else defaults.setObject(value, storageKey)
+        val defaults = defaults(store)
+        if (value == null) defaults.removeObjectForKey(key) else defaults.setObject(value, key)
     }
-}
 
-internal fun settingsKey(store: String, key: String): String =
-    "com.lokalapps.sdk.core.settings.v2:${store.length}:$store:${key.length}:$key"
+    // The suite's own values only: a suite's other reads also search the global domain.
+    actual fun keys(store: String): Set<String> =
+        defaults(store).persistentDomainForName(settingsFile(store))?.keys.orEmpty().filterIsInstance<String>().toSet()
+
+    actual fun clear(store: String) = defaults(store).removePersistentDomainForName(settingsFile(store))
+
+    private fun defaults(store: String) = NSUserDefaults(suiteName = settingsFile(store))
+}

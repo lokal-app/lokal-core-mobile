@@ -4,6 +4,7 @@ import com.lokalapps.sdk.core.logging.*
 import com.lokalapps.sdk.core.identity.SdkIdentity
 import com.lokalapps.sdk.core.CoreSdkInfo
 import com.lokalapps.sdk.core.settings.SdkSettings
+import com.lokalapps.sdk.core.settings.SettingsToolingApi
 import com.example.callingsdk.metadata.m_core.SdkInfo as CoreInfo
 import com.example.callingsdk.metadata.m_provider.SdkInfo as ProviderInfo
 import kotlin.test.*
@@ -46,6 +47,7 @@ class ProducerIntegrationTest {
     private var lastExtras: Map<String, String> = emptyMap()
     @Test fun filteringKeepsMessageLazy() { lazyMessage() }
     /** Settings always use the SDK's own store, shared by its modules, even with the logging prefix off. */
+    @OptIn(SettingsToolingApi::class)
     @Test fun settingsUseTheSdksOwnStore() {
         val store = SdkSettings.named("com.example.callingsdk")
         val otherStore = SdkSettings.named("com.example.paymentsdk")
@@ -64,6 +66,26 @@ class ProducerIntegrationTest {
         } finally {
             saveInCore("first-key", null)
             saveInCore("second-key", null)
+        }
+    }
+    /** Every settings function is rewritten to the SDK's store: typed values, the keys and clearing. */
+    @OptIn(SettingsToolingApi::class)
+    @Test fun everySettingsFunctionUsesTheSdksOwnStore() {
+        val store = SdkSettings.named("com.example.callingsdk")
+        val otherStore = SdkSettings.named("com.example.paymentsdk")
+        try {
+            otherStore.setString("flag", "theirs")
+            saveEveryTypeInCore()
+            assertEquals(listOf<Any?>(true, 3, 4L, 0.5), everyTypeInProvider())
+            assertEquals(setOf("flag", "count", "big", "ratio"), keysInProvider())
+            assertEquals("true", store.string("flag"))
+            clearInCore()
+            assertTrue(keysInProvider().isEmpty())
+            assertEquals(listOf<Any?>(null, null, null, null), everyTypeInProvider())
+            assertEquals("theirs", otherStore.string("flag"))
+        } finally {
+            clearInCore()
+            otherStore.clear()
         }
     }
 }

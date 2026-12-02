@@ -11,4 +11,6 @@ The first public release will be 1.0.0, on Maven Central under the group `com.lo
 - Logging, settings, permissions, remote images and SDK identity, for Android and iOS.
 - Gradle plugins that build several Kotlin Multiplatform SDKs into one app.
 - The Expo package Lokal SDKs' React Native packages build on.
+- `SdkSettings` is for SDKs only, with typed values (`boolean`, `int`, `long`, `double`), `keys()` and `clear()`. Each SDK's values are in a file of their own, `lokal.settings.<SDK ID>`, on both platforms.
+- Settings saved by a `0.1.0-alpha` version aren't carried over: they were kept under other names, so they start empty once. An app that depends on a saved setting should set it again at launch.
 - iOS targets are `iosArm64` and `iosSimulatorArm64`. There is no `iosX64` target, so the simulator needs an Apple Silicon Mac.

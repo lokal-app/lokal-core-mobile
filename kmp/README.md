@@ -234,16 +234,24 @@ Publish these tools before publishing an SDK adapter. SDK catalogs pin the tooli
 
 ## Settings (`core-settings`)
 
-`SdkSettings` keeps small values an SDK needs across app restarts, such as a setting the user picked. A call that wakes a closed app, for example, can read them before any app code runs. SharedPreferences on Android (one file per SDK, named after its ID), UserDefaults on iOS (keys encode the SDK's ID and setting key). Any thread.
+`SdkSettings` keeps small values an SDK needs across app restarts, such as a setting the user picked. A call that wakes a closed app, for example, can read them before any app code runs. Any thread. It's for small options: something secret, such as a token, doesn't belong in it, and neither does anything large.
 
 ```kotlin
-SdkSettings.setString("ringtone", uri)   // null removes it
+SdkSettings.setString("ringtone", uri)            // null removes it
 val ringtone = SdkSettings.string("ringtone")
+SdkSettings.setBoolean("start_on_speaker", true)
+val onSpeaker = SdkSettings.boolean("start_on_speaker") ?: false
+
+SdkSettings.keys()    // the keys the SDK has a value under
+SdkSettings.clear()   // removes everything the SDK saved
 ```
 
-The pre-1.0 iOS settings format now uses a versioned, length-prefixed store/key encoding so dotted keys cannot overlap another store. This development change intentionally resets previously persisted iOS SDK settings: old keys are neither read nor migrated because their ownership can be ambiguous. Android settings keep their existing format.
-
-Each SDK has its own store without naming it. As for `Log`, the compiler plugin turns these calls in an SDK's code into `SdkSettings.stringFromSdk(sdkId, key)`, with the SDK's ID; all of an SDK's modules share the store. Settings always get the real ID, even when `lokalLogging.identifierEnabled` hides the logging prefix, so two SDKs never share a store. A function reference such as `SdkSettings::string` can't be attributed and fails the build. Code the plugin doesn't build, such as the app or a test, names a store with `SdkSettings.named("…")`. On Android, before Core's startup hook has run (a unit test, or an app that removed the hook), values are kept in memory for that run only, and that's logged once.
+- **Types:** `string`, `boolean`, `int`, `long` and `double`, each with its setter. A getter gives null when nothing is saved under the key, so the SDK chooses its default and can tell "never set" from "set to false". Every type is saved as text: a value saved as the text `"true"` reads back with `boolean`, and a getter gives null for text that isn't its type. A key is any text but the empty one.
+- **For SDKs only, one store each.** As for `Log`, the compiler plugin turns these calls in an SDK's code into `SdkSettings.stringFromSdk(sdkId, key)` and its siblings, with the SDK's ID; all of an SDK's modules share the store, and `clear()` and `keys()` only ever touch the SDK's own. Settings always get the real ID, even when `lokalLogging.identifierEnabled` hides the logging prefix, so two SDKs never share a store. A function reference such as `SdkSettings::string` can't be attributed and fails the build. Code the plugin doesn't build, such as an app, has no store: a call from it throws, and it keeps its own settings in the platform's storage. A tool or a test opens a store by its name with `SdkSettings.named("…")`, after opting in to `SettingsToolingApi`.
+- **Where:** one file per store, named `lokal.settings.<SDK ID>` on both platforms: a SharedPreferences file on Android, a UserDefaults suite on iOS. Both are in the device's backups unless the app's rules leave them out, so a value should make sense on a new phone without anything else the SDK had.
+- **The SDK's ID is its Maven group, so changing the group loses what the SDK saved.** A published group doesn't change; if one ever must, its users start from the SDK's defaults again.
+- **A store's name** is 1 to 100 letters, digits, `.`, `-` or `_`, since it's part of a file's name. A Maven group always fits.
+- **On Android, before Core's startup hook has run** (a unit test, or an app that turned App Startup off without starting Core itself), values are kept in memory for that run only. Core reports that once, as its `storage_not_started` non-fatal with the store's name: in an app it means saved settings are being lost.
 
 ## Images (`core-images`)
 

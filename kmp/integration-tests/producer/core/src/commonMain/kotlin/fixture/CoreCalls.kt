@@ -8,3 +8,10 @@ fun fatal(error: Throwable) { Log.nonFatal(error, mapOf("detail" to "kept")) { "
 fun lazyMessage() { Log.i { error("Filtered message was evaluated") } }
 fun lambdaReference(): (Boolean, () -> String) -> Unit = { force, message -> Log.w(force, message) }
 fun saveInCore(key: String, value: String?) = SdkSettings.setString(key, value)
+fun saveEveryTypeInCore() {
+    SdkSettings.setBoolean("flag", true)
+    SdkSettings.setInt("count", 3)
+    SdkSettings.setLong("big", 4L)
+    SdkSettings.setDouble("ratio", 0.5)
+}
+fun clearInCore() = SdkSettings.clear()

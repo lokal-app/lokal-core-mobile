@@ -64,7 +64,9 @@ class LoggingCompilerPluginRegistrar : CompilerPluginRegistrar() {
 private const val LOG = "com.lokalapps.sdk.core.logging.Log"
 private val LOG_FUNCTIONS = setOf("d", "i", "w", "e", "nonFatal", "unexpected")
 private const val SETTINGS = "com.lokalapps.sdk.core.settings.SdkSettings"
-private val SETTINGS_FUNCTIONS = setOf("string", "setString")
+private val SETTINGS_FUNCTIONS = setOf(
+    "string", "setString", "boolean", "setBoolean", "int", "setInt", "long", "setLong", "double", "setDouble", "keys", "clear",
+)
 
 /**
  * Gives an SDK's calls to Core its identity: `Log.i { … }` becomes `Log.iFromSdk(sdkId, nickname, module, …)`, and
