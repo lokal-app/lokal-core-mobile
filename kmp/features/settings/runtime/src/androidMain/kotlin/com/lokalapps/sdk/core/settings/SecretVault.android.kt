@@ -140,10 +140,11 @@ internal class FileSecretVault(private val directory: () -> File?, private val c
 }
 
 /**
- * AES-GCM with a key the Android Keystore makes and keeps, so the file's values can't be read anywhere else. The
- * Keystore keeps it in the phone's secure hardware where the phone has that, and in its own software store where it
- * doesn't; this doesn't check which. The key isn't tied to the lock screen or to biometrics, which would make Android
- * throw it away when the user changes either, and it isn't in StrongBox, which fails on some phones.
+ * AES-GCM with a key the Android Keystore makes and keeps, so the file's values can't be read anywhere else. The key
+ * may be hardware-backed: that depends on the phone and on whether its secure hardware supports this kind of key.
+ * This doesn't check, so a phone whose Keystore keeps the key in software works too. The key isn't tied to the lock
+ * screen or to biometrics, which would make Android throw it away when the user changes either, and it isn't in
+ * StrongBox, which fails on some phones.
  *
  * A sealed value is the 12-byte nonce the Keystore picked, then the ciphertext and its tag.
  */
