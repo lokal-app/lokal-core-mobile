@@ -32,6 +32,44 @@ final class com.lokalapps.sdk.core.settings/SdkSettingsStore { // com.lokalapps.
     final fun string(kotlin/String): kotlin/String? // com.lokalapps.sdk.core.settings/SdkSettingsStore.string|string(kotlin.String){}[0]
 }
 
+sealed class com.lokalapps.sdk.core.settings/Secret { // com.lokalapps.sdk.core.settings/Secret|null[0]
+    final val valueOrNull // com.lokalapps.sdk.core.settings/Secret.valueOrNull|{}valueOrNull[0]
+        final fun <get-valueOrNull>(): kotlin/String? // com.lokalapps.sdk.core.settings/Secret.valueOrNull.<get-valueOrNull>|<get-valueOrNull>(){}[0]
+
+    final class Found : com.lokalapps.sdk.core.settings/Secret { // com.lokalapps.sdk.core.settings/Secret.Found|null[0]
+        constructor <init>(kotlin/String) // com.lokalapps.sdk.core.settings/Secret.Found.<init>|<init>(kotlin.String){}[0]
+
+        final val value // com.lokalapps.sdk.core.settings/Secret.Found.value|{}value[0]
+            final fun <get-value>(): kotlin/String // com.lokalapps.sdk.core.settings/Secret.Found.value.<get-value>|<get-value>(){}[0]
+
+        final fun toString(): kotlin/String // com.lokalapps.sdk.core.settings/Secret.Found.toString|toString(){}[0]
+    }
+
+    final object NotStored : com.lokalapps.sdk.core.settings/Secret { // com.lokalapps.sdk.core.settings/Secret.NotStored|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.lokalapps.sdk.core.settings/Secret.NotStored.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.lokalapps.sdk.core.settings/Secret.NotStored.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.lokalapps.sdk.core.settings/Secret.NotStored.toString|toString(){}[0]
+    }
+
+    final object Unavailable : com.lokalapps.sdk.core.settings/Secret { // com.lokalapps.sdk.core.settings/Secret.Unavailable|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.lokalapps.sdk.core.settings/Secret.Unavailable.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.lokalapps.sdk.core.settings/Secret.Unavailable.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.lokalapps.sdk.core.settings/Secret.Unavailable.toString|toString(){}[0]
+    }
+}
+
+final object com.lokalapps.sdk.core.settings/SdkSecrets { // com.lokalapps.sdk.core.settings/SdkSecrets|null[0]
+    final fun keepInMemory() // com.lokalapps.sdk.core.settings/SdkSecrets.keepInMemory|keepInMemory(){}[0]
+    final suspend fun clear(): kotlin/Boolean // com.lokalapps.sdk.core.settings/SdkSecrets.clear|clear(){}[0]
+    final suspend fun clearFromSdk(kotlin/String): kotlin/Boolean // com.lokalapps.sdk.core.settings/SdkSecrets.clearFromSdk|clearFromSdk(kotlin.String){}[0]
+    final suspend fun keys(): kotlin.collections/Set<kotlin/String> // com.lokalapps.sdk.core.settings/SdkSecrets.keys|keys(){}[0]
+    final suspend fun keysFromSdk(kotlin/String): kotlin.collections/Set<kotlin/String> // com.lokalapps.sdk.core.settings/SdkSecrets.keysFromSdk|keysFromSdk(kotlin.String){}[0]
+    final suspend fun setString(kotlin/String, kotlin/String?): kotlin/Boolean // com.lokalapps.sdk.core.settings/SdkSecrets.setString|setString(kotlin.String;kotlin.String?){}[0]
+    final suspend fun setStringFromSdk(kotlin/String, kotlin/String, kotlin/String?): kotlin/Boolean // com.lokalapps.sdk.core.settings/SdkSecrets.setStringFromSdk|setStringFromSdk(kotlin.String;kotlin.String;kotlin.String?){}[0]
+    final suspend fun string(kotlin/String): com.lokalapps.sdk.core.settings/Secret // com.lokalapps.sdk.core.settings/SdkSecrets.string|string(kotlin.String){}[0]
+    final suspend fun stringFromSdk(kotlin/String, kotlin/String): com.lokalapps.sdk.core.settings/Secret // com.lokalapps.sdk.core.settings/SdkSecrets.stringFromSdk|stringFromSdk(kotlin.String;kotlin.String){}[0]
+}
+
 final object com.lokalapps.sdk.core.settings/SdkSettings { // com.lokalapps.sdk.core.settings/SdkSettings|null[0]
     final fun boolean(kotlin/String): kotlin/Boolean? // com.lokalapps.sdk.core.settings/SdkSettings.boolean|boolean(kotlin.String){}[0]
     final fun booleanFromSdk(kotlin/String, kotlin/String): kotlin/Boolean? // com.lokalapps.sdk.core.settings/SdkSettings.booleanFromSdk|booleanFromSdk(kotlin.String;kotlin.String){}[0]

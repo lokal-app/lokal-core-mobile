@@ -1,6 +1,19 @@
 public abstract interface annotation class com/lokalapps/sdk/core/settings/CompilerSettingsApi : java/lang/annotation/Annotation {
 }
 
+public final class com/lokalapps/sdk/core/settings/SdkSecrets {
+	public static final field INSTANCE Lcom/lokalapps/sdk/core/settings/SdkSecrets;
+	public final fun clear (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun clearFromSdk (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun keepInMemory ()V
+	public final fun keys (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun keysFromSdk (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun setString (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun setStringFromSdk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun string (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun stringFromSdk (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class com/lokalapps/sdk/core/settings/SdkSettings {
 	public static final field INSTANCE Lcom/lokalapps/sdk/core/settings/SdkSettings;
 	public final fun boolean (Ljava/lang/String;)Ljava/lang/Boolean;
@@ -44,6 +57,30 @@ public final class com/lokalapps/sdk/core/settings/SdkSettingsStore {
 	public final fun setLong (Ljava/lang/String;Ljava/lang/Long;)V
 	public final fun setString (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun string (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public abstract class com/lokalapps/sdk/core/settings/Secret {
+	public final fun getValueOrNull ()Ljava/lang/String;
+}
+
+public final class com/lokalapps/sdk/core/settings/Secret$Found : com/lokalapps/sdk/core/settings/Secret {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun getValue ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lokalapps/sdk/core/settings/Secret$NotStored : com/lokalapps/sdk/core/settings/Secret {
+	public static final field INSTANCE Lcom/lokalapps/sdk/core/settings/Secret$NotStored;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lokalapps/sdk/core/settings/Secret$Unavailable : com/lokalapps/sdk/core/settings/Secret {
+	public static final field INSTANCE Lcom/lokalapps/sdk/core/settings/Secret$Unavailable;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public abstract interface annotation class com/lokalapps/sdk/core/settings/SettingsToolingApi : java/lang/annotation/Annotation {

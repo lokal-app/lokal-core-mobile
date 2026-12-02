@@ -1,5 +1,6 @@
 package fixture
 import com.lokalapps.sdk.core.logging.Log
+import com.lokalapps.sdk.core.settings.SdkSecrets
 import com.lokalapps.sdk.core.settings.SdkSettings
 
 fun coreMessage() { Log.d { "core" } }
@@ -15,3 +16,5 @@ fun saveEveryTypeInCore() {
     SdkSettings.setDouble("ratio", 0.5)
 }
 fun clearInCore() = SdkSettings.clear()
+suspend fun saveSecretInCore(key: String, value: String?): Boolean = SdkSecrets.setString(key, value)
+suspend fun clearSecretsInCore(): Boolean = SdkSecrets.clear()

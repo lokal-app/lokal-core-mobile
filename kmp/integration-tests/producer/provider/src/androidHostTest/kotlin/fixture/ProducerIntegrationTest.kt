@@ -4,7 +4,11 @@ import com.lokalapps.sdk.core.logging.*
 import com.lokalapps.sdk.core.identity.SdkIdentity
 import com.lokalapps.sdk.core.CoreSdkInfo
 import com.lokalapps.sdk.core.settings.SdkSettings
+import com.lokalapps.sdk.core.settings.CompilerSettingsApi
+import com.lokalapps.sdk.core.settings.Secret
+import com.lokalapps.sdk.core.settings.SdkSecrets
 import com.lokalapps.sdk.core.settings.SettingsToolingApi
+import com.lokalapps.sdk.core.testkit.runSdkTest
 import com.example.callingsdk.metadata.m_core.SdkInfo as CoreInfo
 import com.example.callingsdk.metadata.m_provider.SdkInfo as ProviderInfo
 import kotlin.test.*
@@ -87,5 +91,22 @@ class ProducerIntegrationTest {
             clearInCore()
             otherStore.clear()
         }
+    }
+
+    /** `SdkSecrets`' suspending calls are rewritten to the SDK's own secrets, shared by its modules and no one else's. */
+    @OptIn(CompilerSettingsApi::class)
+    @Test fun secretsAreTheSdksOwn() = runSdkTest {
+        assertTrue(SdkSecrets.setStringFromSdk("com.example.paymentsdk", "token", "theirs"))
+        assertEquals(Secret.NotStored, secretInProvider("token"))
+        assertTrue(saveSecretInCore("token", "ours"))
+        assertTrue(saveSecretInCore("second", "also ours"))
+        assertEquals("ours", secretInProvider("token").valueOrNull)
+        assertEquals(setOf("token", "second"), secretKeysInProvider())
+        assertEquals("ours", SdkSecrets.stringFromSdk("com.example.callingsdk", "token").valueOrNull)
+        assertTrue(saveSecretInCore("second", null))
+        assertEquals(setOf("token"), secretKeysInProvider())
+        assertTrue(clearSecretsInCore())
+        assertEquals(Secret.NotStored, secretInProvider("token"))
+        assertEquals("theirs", SdkSecrets.stringFromSdk("com.example.paymentsdk", "token").valueOrNull)
     }
 }

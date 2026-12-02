@@ -50,5 +50,3 @@ internal actual object PlatformSettings {
         return memory.getOrPut(store) { mutableMapOf() }
     }
 }
-
-internal const val NOT_STARTED_EVENT = "storage_not_started"

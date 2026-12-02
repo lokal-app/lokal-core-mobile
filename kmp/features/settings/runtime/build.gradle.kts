@@ -29,9 +29,14 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(libs.kotlin.stdlib)
+            // SdkSecrets' functions suspend.
+            implementation(libs.coroutines.core)
             implementation(project(":runtime:core-app"))
             implementation(project(":runtime:core-logging"))
         }
-        commonTest.dependencies { implementation(kotlin("test")) }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.coroutines.test)
+        }
     }
 }
