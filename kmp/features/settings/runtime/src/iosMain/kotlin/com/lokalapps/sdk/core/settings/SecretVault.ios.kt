@@ -3,21 +3,25 @@
 package com.lokalapps.sdk.core.settings
 
 import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.alloc
+import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.value
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import platform.CoreFoundation.CFDictionaryAddValue
+import platform.CoreFoundation.CFDictionaryCreateMutable
 import platform.CoreFoundation.CFDictionaryRef
 import platform.CoreFoundation.CFRelease
-import platform.CoreFoundation.CFRetain
 import platform.CoreFoundation.CFStringRef
-import platform.CoreFoundation.CFTypeRef
 import platform.CoreFoundation.CFTypeRefVar
 import platform.CoreFoundation.kCFBooleanTrue
+import platform.CoreFoundation.kCFTypeDictionaryKeyCallBacks
+import platform.CoreFoundation.kCFTypeDictionaryValueCallBacks
 import platform.Foundation.CFBridgingRelease
 import platform.Foundation.CFBridgingRetain
 import platform.Foundation.NSApplicationSupportDirectory
@@ -69,7 +73,7 @@ internal class KeychainVault(private val installMarker: () -> String?) : SecretV
     private var installChecked = false
 
     override fun read(store: String, key: String): VaultResult<String?> = locked {
-        val found = copy(item(store, key) + (kSecReturnData to cfTrue()))
+        val found = copy(item(store, key) + (kSecReturnData to kCFBooleanTrue))
         when (found.status) {
             errSecSuccess -> {
                 val text = (found.value as? NSData)?.let { NSString.create(data = it, encoding = NSUTF8StringEncoding) }?.toString()
@@ -89,7 +93,7 @@ internal class KeychainVault(private val installMarker: () -> String?) : SecretV
         val data = (value as NSString).dataUsingEncoding(NSUTF8StringEncoding) ?: return@locked VaultResult.Busy("not_utf8")
         val updated = query(item(store, key)) { item -> query(mapOf(kSecValueData to data)) { SecItemUpdate(item, it) } }
         if (updated != errSecItemNotFound) return@locked done(updated)
-        val added = item(store, key) + mapOf(kSecValueData to data, kSecAttrAccessible to ns(kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly))
+        val added = item(store, key) + mapOf(kSecValueData to data, kSecAttrAccessible to kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
         done(query(added) { SecItemAdd(it, null) })
     }
 
@@ -98,7 +102,7 @@ internal class KeychainVault(private val installMarker: () -> String?) : SecretV
     }
 
     override fun clear(store: String): VaultResult<Unit> = locked {
-        done(delete(mapOf(kSecClass to ns(kSecClassGenericPassword), kSecAttrService to secretsName(store))))
+        done(delete(mapOf(kSecClass to kSecClassGenericPassword, kSecAttrService to secretsName(store))))
     }
 
     /** Runs [block] once the install is known not to be new, or after its leftovers are gone. */
@@ -132,7 +136,7 @@ internal class KeychainVault(private val installMarker: () -> String?) : SecretV
             VaultResult.NotStarted -> return VaultResult.NotStarted
         }
         for (service in services) {
-            val status = delete(mapOf(kSecClass to ns(kSecClassGenericPassword), kSecAttrService to service))
+            val status = delete(mapOf(kSecClass to kSecClassGenericPassword, kSecAttrService to service))
             if (status != errSecSuccess && status != errSecItemNotFound) return failure(status)
         }
         // Readable before the phone's first unlock too: a marker that couldn't be read would look like a new install.
@@ -143,8 +147,8 @@ internal class KeychainVault(private val installMarker: () -> String?) : SecretV
     }
 
     /** One attribute ([name], the Keychain's own short name for it) of every item of Core's kind that matches [filter]. */
-    private fun attributes(name: String, filter: Map<CFStringRef?, Any?>): VaultResult<Set<String>> {
-        val wanted = mapOf(kSecClass to ns(kSecClassGenericPassword), kSecMatchLimit to ns(kSecMatchLimitAll), kSecReturnAttributes to cfTrue())
+    internal fun attributes(name: String, filter: Map<CFStringRef?, Any?>): VaultResult<Set<String>> {
+        val wanted = mapOf(kSecClass to kSecClassGenericPassword, kSecMatchLimit to kSecMatchLimitAll, kSecReturnAttributes to kCFBooleanTrue)
         val found = copy(wanted + filter)
         return when (found.status) {
             errSecSuccess -> VaultResult.Done((found.value as? List<*>).orEmpty().mapNotNull { (it as? Map<*, *>)?.get(name) as? String }.toSet())
@@ -154,7 +158,7 @@ internal class KeychainVault(private val installMarker: () -> String?) : SecretV
     }
 
     private fun item(store: String, key: String): Map<CFStringRef?, Any?> =
-        mapOf(kSecClass to ns(kSecClassGenericPassword), kSecAttrService to secretsName(store), kSecAttrAccount to key)
+        mapOf(kSecClass to kSecClassGenericPassword, kSecAttrService to secretsName(store), kSecAttrAccount to key)
 
     private class Found(val status: Int, val value: Any?)
 
@@ -181,22 +185,28 @@ internal class KeychainVault(private val installMarker: () -> String?) : SecretV
     }
 }
 
-/** A Keychain query as the dictionary its functions take, released when [block] is done. */
+/**
+ * A Keychain query as the dictionary its functions take, released when [block] is done. A value is one of Core
+ * Foundation's constants, put in as it is, or an object (text, data), put in as its Core Foundation twin: the Keychain
+ * refuses a Kotlin Boolean or a Kotlin map for them.
+ */
 private inline fun <T> query(pairs: Map<CFStringRef?, Any?>, block: (CFDictionaryRef?) -> T): T {
-    val dictionary: CFTypeRef? = CFBridgingRetain(pairs.entries.associate { (key, value) -> ns(key) to value })
+    val dictionary = CFDictionaryCreateMutable(null, pairs.size.convert(), kCFTypeDictionaryKeyCallBacks.ptr, kCFTypeDictionaryValueCallBacks.ptr)
     try {
-        @Suppress("UNCHECKED_CAST")
-        return block(dictionary as CFDictionaryRef?)
+        for ((key, value) in pairs) {
+            if (value is CPointer<*>) {
+                CFDictionaryAddValue(dictionary, key, value)
+            } else {
+                val twin = CFBridgingRetain(value)
+                CFDictionaryAddValue(dictionary, key, twin)
+                CFRelease(twin)
+            }
+        }
+        return block(dictionary)
     } finally {
         CFRelease(dictionary)
     }
 }
-
-/** A Core Foundation constant as the object a dictionary holds. */
-private fun ns(constant: CFTypeRef?): Any? = CFBridgingRelease(CFRetain(constant))
-
-/** Core Foundation's own true: the Keychain doesn't take Kotlin's Boolean for it. */
-private fun cfTrue(): Any? = ns(kCFBooleanTrue)
 
 /** Deleted with the app, kept by an app update, and brought back by a backup restored to the same phone. */
 private fun installMarkerFile(): String? {
