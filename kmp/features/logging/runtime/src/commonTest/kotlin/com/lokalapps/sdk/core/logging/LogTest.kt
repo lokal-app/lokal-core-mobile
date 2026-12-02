@@ -17,12 +17,49 @@ class LogTest {
         assertSame(logger, Log.currentLogger)
     }
 
+    /** A tag is the caller's own label on any level, from the app or an SDK, and reaches the logger and the listeners as given. */
+    @Test fun aTagReachesTheLoggerAndTheListenersOnEveryLevel() {
+        val logged = mutableListOf<String>()
+        val heard = mutableListOf<String>()
+        Log.setLogger(object : LokalLogger {
+            override fun d(tag: String?, forceLog: Boolean, message: () -> String) { logged += "d $tag ${message()}" }
+            override fun i(tag: String?, forceLog: Boolean, message: () -> String) { logged += "i $tag ${message()}" }
+            override fun w(tag: String?, forceLog: Boolean, message: () -> String) { logged += "w $tag ${message()}" }
+            override fun e(throwable: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) { logged += "e $tag ${message()}" }
+            override fun nonFatal(throwable: Throwable, extras: Map<String, String>, message: () -> String) = Unit
+        })
+        val listener = LogListener { level, tag, message, _ -> heard += "$level $tag $message" }
+        Log.addListener(listener)
+        try {
+            Log.d(tag = "setup") { "one" }
+            Log.i("setup") { "two" }
+            Log.w(tag = "setup", forceLog = true) { "three" }
+            Log.e(tag = "setup") { "four" }
+            Log.i { "untagged" }
+            Log.dFromSdk("com.example.sdk", "example", ":core", tag = "sdk") { "five" }
+            Log.iFromSdk("com.example.sdk", "example", ":core", "sdk") { "six" }
+            Log.wFromSdk("com.example.sdk", "example", ":core", tag = "sdk") { "seven" }
+        } finally {
+            Log.removeListener(listener)
+        }
+        assertEquals(
+            listOf("d setup one", "i setup two", "w setup three", "e setup four", "i null untagged",
+                "d sdk [example] five", "i sdk [example] six", "w sdk [example] seven"),
+            logged,
+        )
+        assertEquals(
+            listOf("DEBUG setup one", "INFO setup two", "WARN setup three", "ERROR setup four", "INFO null untagged",
+                "DEBUG sdk [example] five", "INFO sdk [example] six", "WARN sdk [example] seven"),
+            heard,
+        )
+    }
+
     @Test fun formatsMessagesButPreservesTagsAndArguments() {
         val error = IllegalStateException("failure")
         val received = mutableListOf<String>()
         Log.setLogger(object : FilteringTestLogger() {
-            override fun e(err: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) {
-                assertSame(error, err); assertEquals("checkout", tag); assertTrue(forceLog)
+            override fun e(throwable: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) {
+                assertSame(error, throwable); assertEquals("checkout", tag); assertTrue(forceLog)
                 received += message()
             }
         })
@@ -42,9 +79,9 @@ class LogTest {
             Log.w(forceLog = true, message = message)
             Log.e(forceLog = true, message = message)
             Log.nonFatal(failure, message = message)
-            Log.dFromSdk("com.example.sdk", "example", ":core", true, message)
-            Log.iFromSdk("com.example.sdk", "example", ":core", true, message)
-            Log.wFromSdk("com.example.sdk", "example", ":core", true, message)
+            Log.dFromSdk("com.example.sdk", "example", ":core", forceLog = true, message = message)
+            Log.iFromSdk("com.example.sdk", "example", ":core", forceLog = true, message = message)
+            Log.wFromSdk("com.example.sdk", "example", ":core", forceLog = true, message = message)
             Log.eFromSdk("com.example.sdk", "example", ":core", forceLog = true, message = message)
             Log.nonFatalFromSdk("com.example.sdk", "example", ":core", failure, message = message)
         }
@@ -62,7 +99,7 @@ class LogTest {
     @Test fun appCallsAndDisabledSdkCallsHaveNoPrefix() {
         val received = mutableListOf<String>()
         Log.setLogger(object : FilteringTestLogger() {
-            override fun i(forceLog: Boolean, message: () -> String) { received += message() }
+            override fun i(tag: String?, forceLog: Boolean, message: () -> String) { received += message() }
         })
         Log.i { "app" }
         Log.iFromSdk("", "", ":core") { "sdk" }
@@ -115,10 +152,10 @@ class LogTest {
     @Test fun unprintedAppLinesSkipTheLoggerUnbuiltAndSdkLinesStillReachIt() {
         val received = mutableListOf<String>()
         Log.setLogger(object : FilteringTestLogger() {
-            override fun d(forceLog: Boolean, message: () -> String) { received += message() }
-            override fun i(forceLog: Boolean, message: () -> String) { received += message() }
-            override fun w(forceLog: Boolean, message: () -> String) { received += message() }
-            override fun e(err: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) { received += message() }
+            override fun d(tag: String?, forceLog: Boolean, message: () -> String) { received += message() }
+            override fun i(tag: String?, forceLog: Boolean, message: () -> String) { received += message() }
+            override fun w(tag: String?, forceLog: Boolean, message: () -> String) { received += message() }
+            override fun e(throwable: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) { received += message() }
         })
         Log.setAppLinesPrinted(false)
         var evaluations = 0
@@ -170,7 +207,7 @@ class LogTest {
     @Test fun oneRegistrationServesMultipleSdkIdentitiesAndExceptionsAreContained() {
         val received = mutableListOf<String>()
         Log.setLogger(object : FilteringTestLogger() {
-            override fun w(forceLog: Boolean, message: () -> String) { received += message(); error("host failure") }
+            override fun w(tag: String?, forceLog: Boolean, message: () -> String) { received += message(); error("host failure") }
         })
         Log.wFromSdk("com.example.paymentsdk", "payment", ":shared") { "first" }
         Log.wFromSdk("com.example.callingsdk", "calling", ":core") { "second" }
@@ -180,9 +217,9 @@ class LogTest {
 
 /** Test-only filtering logger; unused levels deliberately leave messages unevaluated. */
 internal open class FilteringTestLogger : LokalLogger {
-    override fun d(forceLog: Boolean, message: () -> String) {}
-    override fun i(forceLog: Boolean, message: () -> String) {}
-    override fun w(forceLog: Boolean, message: () -> String) {}
-    override fun e(err: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) {}
+    override fun d(tag: String?, forceLog: Boolean, message: () -> String) {}
+    override fun i(tag: String?, forceLog: Boolean, message: () -> String) {}
+    override fun w(tag: String?, forceLog: Boolean, message: () -> String) {}
+    override fun e(throwable: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) {}
     override fun nonFatal(throwable: Throwable, extras: Map<String, String>, message: () -> String) {}
 }

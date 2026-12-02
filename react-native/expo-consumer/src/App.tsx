@@ -36,17 +36,20 @@ export default function App() {
   const nextId = useRef(0);
 
   useEffect(() => {
-    const add = (level: string, text: string) =>
+    // Echoed to the console too, so a run can be read from Metro's output or the device's log without the screen.
+    const add = (level: string, text: string) => {
+      console.log(`[lokal-line] [${level}] ${text}`);
       setLines((all) => [{ id: nextId.current++, level, text }, ...all].slice(0, 50));
+    };
     const made = LokalLogger.create();
     const subscriptions = [
-      made.addCallDListener((c) => add('d', `${c.message} · forceLog=${c.forceLog}`)),
-      made.addCallIListener((c) => add('i', `${c.message} · forceLog=${c.forceLog}`)),
-      made.addCallWListener((c) => add('w', `${c.message} · forceLog=${c.forceLog}`)),
-      made.addCallEListener((c) =>
+      made.onDebug((c) => add('d', `${c.message} · tag=${c.tag} · forceLog=${c.forceLog}`)),
+      made.onInfo((c) => add('i', `${c.message} · tag=${c.tag} · forceLog=${c.forceLog}`)),
+      made.onWarn((c) => add('w', `${c.message} · tag=${c.tag} · forceLog=${c.forceLog}`)),
+      made.onError((c) =>
         add('e', `${c.message} · tag=${c.tag} · forceLog=${c.forceLog} · error=${c.error?.description ?? 'none'}`),
       ),
-      made.addCallNonFatalListener((c) =>
+      made.onNonFatal((c) =>
         add('nonFatal', `${c.message} · extras=${JSON.stringify(c.extras)} · error=${c.error.description}`),
       ),
     ];
@@ -91,9 +94,9 @@ export default function App() {
       <View style={styles.buttons}>
         <Button label={installed ? 'Unset logger' : 'Set logger'} onPress={toggle} />
         <Button label={appLinesPrinted ? 'Mute app lines' : 'Print app lines'} onPress={toggleAppLines} />
-        <Button label="d" onPress={() => CoreLogProbe.d('debug line', false)} />
-        <Button label="i forced" onPress={() => CoreLogProbe.i('info line', true)} />
-        <Button label="w" onPress={() => CoreLogProbe.w('warning line', false)} />
+        <Button label="d" onPress={() => CoreLogProbe.d('debug line', false, 'probe-d')} />
+        <Button label="i forced" onPress={() => CoreLogProbe.i('info line', true, null)} />
+        <Button label="w" onPress={() => CoreLogProbe.w('warning line', false, 'probe-w')} />
         <Button label="e" onPress={() => CoreLogProbe.e('error line', false, 'probe-tag', true)} />
         <Button label="e bare" onPress={() => CoreLogProbe.e('error line without error', false, null, false)} />
         <Button label="nonFatal" onPress={() => CoreLogProbe.nonFatal('non-fatal line', { screen: 'probe' })} />

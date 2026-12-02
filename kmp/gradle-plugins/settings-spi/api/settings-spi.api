@@ -1,0 +1,4 @@
+public abstract interface class com/lokalapps/sdk/core/buildtools/SdkSettingsContributor {
+	public abstract fun contribute (Lorg/gradle/api/initialization/Settings;)V
+}
+

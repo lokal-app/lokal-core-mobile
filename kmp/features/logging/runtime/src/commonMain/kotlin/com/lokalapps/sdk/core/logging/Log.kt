@@ -56,40 +56,47 @@ object Log : LokalLogger {
     fun removeListener(listener: LogListener) = listeners.remove(listener)
 
     // The app's own lines: an SDK's calls to these are compiled into the FromSdk ones below, whatever its identifier.
-    override fun d(forceLog: Boolean, message: () -> String) =
-        dispatch(LogLevel.DEBUG, "", logger = lineLogger(true), message = message) { logger, text -> logger.d(forceLog, text) }
-    override fun i(forceLog: Boolean, message: () -> String) =
-        dispatch(LogLevel.INFO, "", logger = lineLogger(true), message = message) { logger, text -> logger.i(forceLog, text) }
-    override fun w(forceLog: Boolean, message: () -> String) =
-        dispatch(LogLevel.WARN, "", logger = lineLogger(true), message = message) { logger, text -> logger.w(forceLog, text) }
-    override fun e(err: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) =
-        dispatch(LogLevel.ERROR, "", tag, err, logger = lineLogger(true), message = message) { logger, text -> logger.e(err, tag, forceLog, text) }
+    override fun d(tag: String?, forceLog: Boolean, message: () -> String) =
+        dispatch(LogLevel.DEBUG, "", tag, logger = lineLogger(true), message = message) { logger, text -> logger.d(tag, forceLog, text) }
+    override fun i(tag: String?, forceLog: Boolean, message: () -> String) =
+        dispatch(LogLevel.INFO, "", tag, logger = lineLogger(true), message = message) { logger, text -> logger.i(tag, forceLog, text) }
+    override fun w(tag: String?, forceLog: Boolean, message: () -> String) =
+        dispatch(LogLevel.WARN, "", tag, logger = lineLogger(true), message = message) { logger, text -> logger.w(tag, forceLog, text) }
+    override fun e(throwable: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) =
+        dispatch(LogLevel.ERROR, "", tag, throwable, logger = lineLogger(true), message = message) { logger, text ->
+            logger.e(throwable, tag, forceLog, text)
+        }
     override fun nonFatal(throwable: Throwable, extras: Map<String, String>, message: () -> String) =
         nonFatalLine(true, "", "", "", throwable, extras, message)
 
     /**
      * Reports something that shouldn't happen to the app's crash reporter, as a non-fatal with keys to debug it later.
      * [event] is a stable snake_case name for grouping, [keys] the details (snake_case too, such as `call_id`), and
-     * [cause] the exception, if there is one; without one, an [UnexpectedState] with the message stands in. Expected
+     * [throwable] the exception, if there is one; without one, an [UnexpectedState] with the message stands in. Expected
      * trouble, such as a network drop or a refused permission, stays an ordinary log line.
      */
-    fun unexpected(event: String, keys: Map<String, String> = emptyMap(), cause: Throwable? = null, message: () -> String) =
-        unexpectedLine(true, "", "", "", event, keys, cause, message)
+    fun unexpected(event: String, keys: Map<String, String> = emptyMap(), throwable: Throwable? = null, message: () -> String) =
+        unexpectedLine(true, "", "", "", event, keys, throwable, message)
 
     // Public binary entry points used by compiled SDKs; application code uses d/i/w/e/nonFatal/unexpected.
     @CompilerLoggingApi
-    fun dFromSdk(sdkId: String, nickname: String, module: String, forceLog: Boolean = false, message: () -> String) =
-        dispatch(LogLevel.DEBUG, nickname, logger = lineLogger(false), message = message) { logger, text -> logger.d(forceLog, text) }
+    fun dFromSdk(sdkId: String, nickname: String, module: String, tag: String? = null, forceLog: Boolean = false,
+                 message: () -> String) =
+        dispatch(LogLevel.DEBUG, nickname, tag, logger = lineLogger(false), message = message) { logger, text -> logger.d(tag, forceLog, text) }
     @CompilerLoggingApi
-    fun iFromSdk(sdkId: String, nickname: String, module: String, forceLog: Boolean = false, message: () -> String) =
-        dispatch(LogLevel.INFO, nickname, logger = lineLogger(false), message = message) { logger, text -> logger.i(forceLog, text) }
+    fun iFromSdk(sdkId: String, nickname: String, module: String, tag: String? = null, forceLog: Boolean = false,
+                 message: () -> String) =
+        dispatch(LogLevel.INFO, nickname, tag, logger = lineLogger(false), message = message) { logger, text -> logger.i(tag, forceLog, text) }
     @CompilerLoggingApi
-    fun wFromSdk(sdkId: String, nickname: String, module: String, forceLog: Boolean = false, message: () -> String) =
-        dispatch(LogLevel.WARN, nickname, logger = lineLogger(false), message = message) { logger, text -> logger.w(forceLog, text) }
+    fun wFromSdk(sdkId: String, nickname: String, module: String, tag: String? = null, forceLog: Boolean = false,
+                 message: () -> String) =
+        dispatch(LogLevel.WARN, nickname, tag, logger = lineLogger(false), message = message) { logger, text -> logger.w(tag, forceLog, text) }
     @CompilerLoggingApi
-    fun eFromSdk(sdkId: String, nickname: String, module: String, err: Throwable? = null, tag: String? = null,
+    fun eFromSdk(sdkId: String, nickname: String, module: String, throwable: Throwable? = null, tag: String? = null,
                  forceLog: Boolean = false, message: () -> String) =
-        dispatch(LogLevel.ERROR, nickname, tag, err, logger = lineLogger(false), message = message) { logger, text -> logger.e(err, tag, forceLog, text) }
+        dispatch(LogLevel.ERROR, nickname, tag, throwable, logger = lineLogger(false), message = message) { logger, text ->
+            logger.e(throwable, tag, forceLog, text)
+        }
     @CompilerLoggingApi
     fun nonFatalFromSdk(sdkId: String, nickname: String, module: String, throwable: Throwable,
                         extras: Map<String, String> = emptyMap(), message: () -> String) =
@@ -97,8 +104,8 @@ object Log : LokalLogger {
 
     @CompilerLoggingApi
     fun unexpectedFromSdk(sdkId: String, nickname: String, module: String, event: String, keys: Map<String, String> = emptyMap(),
-                          cause: Throwable? = null, message: () -> String) =
-        unexpectedLine(false, sdkId, nickname, module, event, keys, cause, message)
+                          throwable: Throwable? = null, message: () -> String) =
+        unexpectedLine(false, sdkId, nickname, module, event, keys, throwable, message)
 
     private fun nonFatalLine(fromApp: Boolean, sdkId: String, nickname: String, module: String, throwable: Throwable,
                              extras: Map<String, String>, message: () -> String) {
@@ -110,12 +117,12 @@ object Log : LokalLogger {
 
     // The message is built inside the try, as dispatch does for the other levels, so one that throws is contained.
     private fun unexpectedLine(fromApp: Boolean, sdkId: String, nickname: String, module: String, event: String,
-                               keys: Map<String, String>, cause: Throwable?, message: () -> String) {
+                               keys: Map<String, String>, throwable: Throwable?, message: () -> String) {
         if (installedLogger == null && listeners.all.isEmpty()) return
         try {
             val text = message()
             val extras = sdkExtras(sdkId, nickname, module, mapOf("event" to event) + keys)
-            val error = cause ?: UnexpectedState(text)
+            val error = throwable ?: UnexpectedState(text)
             dispatch(LogLevel.ERROR, nickname, null, error, extras, installedLogger, { text }) { logger, line ->
                 report(fromApp, logger, error, extras, line)
             }
@@ -141,7 +148,7 @@ object Log : LokalLogger {
      * Hands one line to the listeners and to [logger], the installed one unless the line skips it. Without listeners the logger gets the message unbuilt, so one
      * that filters the line never builds it; with listeners it is built once and shared.
      */
-    private inline fun dispatch(level: LogLevel, nickname: String, tag: String? = null, err: Throwable? = null,
+    private inline fun dispatch(level: LogLevel, nickname: String, tag: String? = null, throwable: Throwable? = null,
                                 extras: Map<String, String> = emptyMap(), logger: LokalLogger?, noinline message: () -> String,
                                 toLogger: (LokalLogger, () -> String) -> Unit) {
         val listening = listeners.all
@@ -154,7 +161,7 @@ object Log : LokalLogger {
             val text = decorated(nickname, message)()
             val line = withExtras(text, extras)
             for (listener in listening) {
-                try { listener.onLog(level, tag, line, err) } catch (_: Exception) { /* A listener must not cost the app its log line. */ }
+                try { listener.onLog(level, tag, line, throwable) } catch (_: Exception) { /* A listener must not cost the app its log line. */ }
             }
             logger?.let { toLogger(it) { text } }
         } catch (_: Exception) { /* Diagnostics must not abort SDK operations. */ }

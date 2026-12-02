@@ -1,0 +1,165 @@
+public final class com/lokalapps/sdk/core/buildtools/BundledResource : com/lokalapps/sdk/core/buildtools/HostContribution {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/lokalapps/sdk/core/buildtools/BundledResource;
+	public static synthetic fun copy$default (Lcom/lokalapps/sdk/core/buildtools/BundledResource;Ljava/lang/String;ILjava/lang/Object;)Lcom/lokalapps/sdk/core/buildtools/BundledResource;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPath ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lokalapps/sdk/core/buildtools/CommonMainDependency : com/lokalapps/sdk/core/buildtools/HostContribution {
+	public fun <init> (Ljava/lang/String;Lcom/lokalapps/sdk/core/buildtools/DependencyVisibility;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/lokalapps/sdk/core/buildtools/DependencyVisibility;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/lokalapps/sdk/core/buildtools/DependencyVisibility;
+	public final fun component3 ()Z
+	public final fun copy (Ljava/lang/String;Lcom/lokalapps/sdk/core/buildtools/DependencyVisibility;Z)Lcom/lokalapps/sdk/core/buildtools/CommonMainDependency;
+	public static synthetic fun copy$default (Lcom/lokalapps/sdk/core/buildtools/CommonMainDependency;Ljava/lang/String;Lcom/lokalapps/sdk/core/buildtools/DependencyVisibility;ZILjava/lang/Object;)Lcom/lokalapps/sdk/core/buildtools/CommonMainDependency;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCoordinates ()Ljava/lang/String;
+	public final fun getExportToApple ()Z
+	public final fun getVisibility ()Lcom/lokalapps/sdk/core/buildtools/DependencyVisibility;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lokalapps/sdk/core/buildtools/CorePermission : java/lang/Enum {
+	public static final field MICROPHONE Lcom/lokalapps/sdk/core/buildtools/CorePermission;
+	public final fun getArtifact ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lokalapps/sdk/core/buildtools/CorePermission;
+	public static fun values ()[Lcom/lokalapps/sdk/core/buildtools/CorePermission;
+}
+
+public final class com/lokalapps/sdk/core/buildtools/DependencyVisibility : java/lang/Enum {
+	public static final field API Lcom/lokalapps/sdk/core/buildtools/DependencyVisibility;
+	public static final field IMPLEMENTATION Lcom/lokalapps/sdk/core/buildtools/DependencyVisibility;
+	public final fun getConfigurationName ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lokalapps/sdk/core/buildtools/DependencyVisibility;
+	public static fun values ()[Lcom/lokalapps/sdk/core/buildtools/DependencyVisibility;
+}
+
+public abstract interface class com/lokalapps/sdk/core/buildtools/HostContribution {
+}
+
+public final class com/lokalapps/sdk/core/buildtools/HostTargets {
+	public fun <init> (Z)V
+	public final fun getHasApple ()Z
+}
+
+public final class com/lokalapps/sdk/core/buildtools/InfoPlistEntries : com/lokalapps/sdk/core/buildtools/HostContribution {
+	public static final field Companion Lcom/lokalapps/sdk/core/buildtools/InfoPlistEntries$Companion;
+	public static final field QUERIES_SCHEMES_KEY Ljava/lang/String;
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;)V
+	public fun <init> (Ljava/util/Map;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/util/Map;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/Map;
+	public final fun component2 ()Ljava/util/Map;
+	public final fun copy (Ljava/util/Map;Ljava/util/Map;)Lcom/lokalapps/sdk/core/buildtools/InfoPlistEntries;
+	public static synthetic fun copy$default (Lcom/lokalapps/sdk/core/buildtools/InfoPlistEntries;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lcom/lokalapps/sdk/core/buildtools/InfoPlistEntries;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArrays ()Ljava/util/Map;
+	public final fun getStrings ()Ljava/util/Map;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lokalapps/sdk/core/buildtools/InfoPlistEntries$Companion {
+}
+
+public class com/lokalapps/sdk/core/buildtools/IosHostConfiguration {
+	public fun <init> ()V
+	public final fun getInfoPlist ()Ljava/lang/String;
+	public final fun getMinimumVersion ()Ljava/lang/String;
+	public final fun getSchemes ()Ljava/util/List;
+	public final fun getXcFrameworkName ()Ljava/lang/String;
+	public final fun getXcodeProject ()Ljava/lang/String;
+	public final fun setInfoPlist (Ljava/lang/String;)V
+	public final fun setMinimumVersion (Ljava/lang/String;)V
+	public final fun setSchemes (Ljava/util/List;)V
+	public final fun setXcFrameworkName (Ljava/lang/String;)V
+	public final fun setXcodeProject (Ljava/lang/String;)V
+}
+
+public final class com/lokalapps/sdk/core/buildtools/IosHostPathsKt {
+	public static final fun resolveIosAppDirectory (Lorg/gradle/api/Project;Lcom/lokalapps/sdk/core/buildtools/IosHostConfiguration;)Ljava/io/File;
+	public static final fun resolvePbxproj (Lorg/gradle/api/Project;Ljava/lang/String;)Ljava/io/File;
+}
+
+public abstract interface class com/lokalapps/sdk/core/buildtools/LokalSdkHostAdapter {
+	public abstract fun attach (Lorg/gradle/api/Project;Lcom/lokalapps/sdk/core/buildtools/LokalSdkHostExtension;)V
+}
+
+public class com/lokalapps/sdk/core/buildtools/LokalSdkHostExtension {
+	public fun <init> ()V
+	public final fun contributions (Lcom/lokalapps/sdk/core/buildtools/HostTargets;)Ljava/util/List;
+	public final fun corePermissions ([Lcom/lokalapps/sdk/core/buildtools/CorePermission;)V
+	public final fun getCorePermissions ()Ljava/util/Set;
+	public final fun getIos ()Lcom/lokalapps/sdk/core/buildtools/IosHostConfiguration;
+	public final fun ios (Lorg/gradle/api/Action;)V
+	public final fun register (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class com/lokalapps/sdk/core/buildtools/ModuleContribution {
+	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/util/List;)Lcom/lokalapps/sdk/core/buildtools/ModuleContribution;
+	public static synthetic fun copy$default (Lcom/lokalapps/sdk/core/buildtools/ModuleContribution;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/lokalapps/sdk/core/buildtools/ModuleContribution;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getContributions ()Ljava/util/List;
+	public final fun getId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lokalapps/sdk/core/buildtools/PrebuildStep : com/lokalapps/sdk/core/buildtools/HostContribution {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/lokalapps/sdk/core/buildtools/PrebuildStep;
+	public static synthetic fun copy$default (Lcom/lokalapps/sdk/core/buildtools/PrebuildStep;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/lokalapps/sdk/core/buildtools/PrebuildStep;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getScript ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lokalapps/sdk/core/buildtools/SourceTarget : com/lokalapps/sdk/core/buildtools/HostContribution {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lcom/lokalapps/sdk/core/buildtools/SourceTarget;
+	public static synthetic fun copy$default (Lcom/lokalapps/sdk/core/buildtools/SourceTarget;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/lokalapps/sdk/core/buildtools/SourceTarget;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLinkedFrameworks ()Ljava/util/List;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getSourceDir ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lokalapps/sdk/core/buildtools/VendorPackage : com/lokalapps/sdk/core/buildtools/HostContribution {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/lokalapps/sdk/core/buildtools/VendorPackage;
+	public static synthetic fun copy$default (Lcom/lokalapps/sdk/core/buildtools/VendorPackage;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/lokalapps/sdk/core/buildtools/VendorPackage;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getExactVersion ()Ljava/lang/String;
+	public final fun getPackageName ()Ljava/lang/String;
+	public final fun getProductName ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+

@@ -28,11 +28,11 @@ abstract fun interface com.lokalapps.sdk.core.logging/LogListener { // com.lokal
 }
 
 abstract interface com.lokalapps.sdk.core.logging/LokalLogger { // com.lokalapps.sdk.core.logging/LokalLogger|null[0]
-    abstract fun d(kotlin/Boolean = ..., kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/LokalLogger.d|d(kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
+    abstract fun d(kotlin/String? = ..., kotlin/Boolean = ..., kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/LokalLogger.d|d(kotlin.String?;kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
     abstract fun e(kotlin/Throwable? = ..., kotlin/String? = ..., kotlin/Boolean = ..., kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/LokalLogger.e|e(kotlin.Throwable?;kotlin.String?;kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
-    abstract fun i(kotlin/Boolean = ..., kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/LokalLogger.i|i(kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
+    abstract fun i(kotlin/String? = ..., kotlin/Boolean = ..., kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/LokalLogger.i|i(kotlin.String?;kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
     abstract fun nonFatal(kotlin/Throwable, kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/LokalLogger.nonFatal|nonFatal(kotlin.Throwable;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.Function0<kotlin.String>){}[0]
-    abstract fun w(kotlin/Boolean = ..., kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/LokalLogger.w|w(kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
+    abstract fun w(kotlin/String? = ..., kotlin/Boolean = ..., kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/LokalLogger.w|w(kotlin.String?;kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
 }
 
 final class com.lokalapps.sdk.core.logging/UnexpectedState : kotlin/IllegalStateException { // com.lokalapps.sdk.core.logging/UnexpectedState|null[0]
@@ -46,12 +46,12 @@ final object com.lokalapps.sdk.core.logging/Log : com.lokalapps.sdk.core.logging
         final fun <get-defaultLogger>(): com.lokalapps.sdk.core.logging/LokalLogger // com.lokalapps.sdk.core.logging/Log.defaultLogger.<get-defaultLogger>|<get-defaultLogger>(){}[0]
 
     final fun addListener(com.lokalapps.sdk.core.logging/LogListener) // com.lokalapps.sdk.core.logging/Log.addListener|addListener(com.lokalapps.sdk.core.logging.LogListener){}[0]
-    final fun d(kotlin/Boolean, kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/Log.d|d(kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
-    final fun dFromSdk(kotlin/String, kotlin/String, kotlin/String, kotlin/Boolean = ..., kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/Log.dFromSdk|dFromSdk(kotlin.String;kotlin.String;kotlin.String;kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
+    final fun d(kotlin/String?, kotlin/Boolean, kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/Log.d|d(kotlin.String?;kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
+    final fun dFromSdk(kotlin/String, kotlin/String, kotlin/String, kotlin/String? = ..., kotlin/Boolean = ..., kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/Log.dFromSdk|dFromSdk(kotlin.String;kotlin.String;kotlin.String;kotlin.String?;kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
     final fun e(kotlin/Throwable?, kotlin/String?, kotlin/Boolean, kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/Log.e|e(kotlin.Throwable?;kotlin.String?;kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
     final fun eFromSdk(kotlin/String, kotlin/String, kotlin/String, kotlin/Throwable? = ..., kotlin/String? = ..., kotlin/Boolean = ..., kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/Log.eFromSdk|eFromSdk(kotlin.String;kotlin.String;kotlin.String;kotlin.Throwable?;kotlin.String?;kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
-    final fun i(kotlin/Boolean, kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/Log.i|i(kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
-    final fun iFromSdk(kotlin/String, kotlin/String, kotlin/String, kotlin/Boolean = ..., kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/Log.iFromSdk|iFromSdk(kotlin.String;kotlin.String;kotlin.String;kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
+    final fun i(kotlin/String?, kotlin/Boolean, kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/Log.i|i(kotlin.String?;kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
+    final fun iFromSdk(kotlin/String, kotlin/String, kotlin/String, kotlin/String? = ..., kotlin/Boolean = ..., kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/Log.iFromSdk|iFromSdk(kotlin.String;kotlin.String;kotlin.String;kotlin.String?;kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
     final fun nonFatal(kotlin/Throwable, kotlin.collections/Map<kotlin/String, kotlin/String>, kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/Log.nonFatal|nonFatal(kotlin.Throwable;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.Function0<kotlin.String>){}[0]
     final fun nonFatalFromSdk(kotlin/String, kotlin/String, kotlin/String, kotlin/Throwable, kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/Log.nonFatalFromSdk|nonFatalFromSdk(kotlin.String;kotlin.String;kotlin.String;kotlin.Throwable;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.Function0<kotlin.String>){}[0]
     final fun removeListener(com.lokalapps.sdk.core.logging/LogListener) // com.lokalapps.sdk.core.logging/Log.removeListener|removeListener(com.lokalapps.sdk.core.logging.LogListener){}[0]
@@ -61,6 +61,6 @@ final object com.lokalapps.sdk.core.logging/Log : com.lokalapps.sdk.core.logging
     final fun setNonFatalReporter(kotlin/Function3<kotlin/Throwable, kotlin.collections/Map<kotlin/String, kotlin/String>, kotlin/String, kotlin/Unit>?) // com.lokalapps.sdk.core.logging/Log.setNonFatalReporter|setNonFatalReporter(kotlin.Function3<kotlin.Throwable,kotlin.collections.Map<kotlin.String,kotlin.String>,kotlin.String,kotlin.Unit>?){}[0]
     final fun unexpected(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin/Throwable? = ..., kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/Log.unexpected|unexpected(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.Throwable?;kotlin.Function0<kotlin.String>){}[0]
     final fun unexpectedFromSdk(kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin/Throwable? = ..., kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/Log.unexpectedFromSdk|unexpectedFromSdk(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.Throwable?;kotlin.Function0<kotlin.String>){}[0]
-    final fun w(kotlin/Boolean, kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/Log.w|w(kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
-    final fun wFromSdk(kotlin/String, kotlin/String, kotlin/String, kotlin/Boolean = ..., kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/Log.wFromSdk|wFromSdk(kotlin.String;kotlin.String;kotlin.String;kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
+    final fun w(kotlin/String?, kotlin/Boolean, kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/Log.w|w(kotlin.String?;kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
+    final fun wFromSdk(kotlin/String, kotlin/String, kotlin/String, kotlin/String? = ..., kotlin/Boolean = ..., kotlin/Function0<kotlin/String>) // com.lokalapps.sdk.core.logging/Log.wFromSdk|wFromSdk(kotlin.String;kotlin.String;kotlin.String;kotlin.String?;kotlin.Boolean;kotlin.Function0<kotlin.String>){}[0]
 }

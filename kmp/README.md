@@ -234,16 +234,62 @@ Publish these tools before publishing an SDK adapter. SDK catalogs pin the tooli
 
 ## Settings (`core-settings`)
 
-`SdkSettings` keeps small values an SDK needs across app restarts, such as a setting the user picked. A call that wakes a closed app, for example, can read them before any app code runs. SharedPreferences on Android (one file per SDK, named after its ID), UserDefaults on iOS (keys encode the SDK's ID and setting key). Any thread.
+`SdkSettings` keeps small values an SDK needs across app restarts, such as a setting the user picked. A call that wakes a closed app, for example, can read them before any app code runs. Any thread. It's for small options: a secret, such as a token, goes in `SdkSecrets` below, and anything large is the SDK's own to store.
 
 ```kotlin
-SdkSettings.setString("ringtone", uri)   // null removes it
+SdkSettings.setString("ringtone", uri)            // null removes it
 val ringtone = SdkSettings.string("ringtone")
+SdkSettings.setBoolean("start_on_speaker", true)
+val onSpeaker = SdkSettings.boolean("start_on_speaker") ?: false
+
+SdkSettings.keys()    // the keys the SDK has a value under
+SdkSettings.clear()   // removes everything the SDK saved
 ```
 
-The pre-1.0 iOS settings format now uses a versioned, length-prefixed store/key encoding so dotted keys cannot overlap another store. This development change intentionally resets previously persisted iOS SDK settings: old keys are neither read nor migrated because their ownership can be ambiguous. Android settings keep their existing format.
+- **Types:** `string`, `boolean`, `int`, `long` and `double`, each with its setter. A getter gives null when nothing is saved under the key, so the SDK chooses its default and can tell "never set" from "set to false". Every type is saved as text: a value saved as the text `"true"` reads back with `boolean`, and a getter gives null for text that isn't its type. A key is any text but the empty one.
+- **For SDKs only, one store each.** As for `Log`, the compiler plugin turns these calls in an SDK's code into `SdkSettings.stringFromSdk(sdkId, key)` and its siblings, with the SDK's ID; all of an SDK's modules share the store, and `clear()` and `keys()` only ever touch the SDK's own. Settings always get the real ID, even when `lokalLogging.identifierEnabled` hides the logging prefix, so two SDKs never share a store. A function reference such as `SdkSettings::string` can't be attributed and fails the build. Code the plugin doesn't build, such as an app, has no store: a call from it throws, and it keeps its own settings in the platform's storage. A tool or a test opens a store by its name with `SdkSettings.named("…")`, after opting in to `SettingsToolingApi`.
+- **Where:** one file per store, named `lokal.settings.<SDK ID>` on both platforms: a SharedPreferences file on Android, a UserDefaults suite on iOS. Both are in the device's backups unless the app's rules leave them out, so a value should make sense on a new phone without anything else the SDK had.
+- **The SDK's ID is its Maven group, so changing the group loses what the SDK saved.** A published group doesn't change; if one ever must, its users start from the SDK's defaults again.
+- **A store's name** is 1 to 100 letters, digits, `.`, `-` or `_`, since it's part of a file's name. A Maven group always fits.
+- **On Android, before Core's startup hook has run** (a unit test, or an app that turned App Startup off without starting Core itself), values are kept in memory for that run only. Core reports that once, as its `storage_not_started` non-fatal with the store's name: in an app it means saved settings are being lost.
 
-Each SDK has its own store without naming it. As for `Log`, the compiler plugin turns these calls in an SDK's code into `SdkSettings.stringFromSdk(sdkId, key)`, with the SDK's ID; all of an SDK's modules share the store. Settings always get the real ID, even when `lokalLogging.identifierEnabled` hides the logging prefix, so two SDKs never share a store. A function reference such as `SdkSettings::string` can't be attributed and fails the build. Code the plugin doesn't build, such as the app or a test, names a store with `SdkSettings.named("…")`. On Android, before Core's startup hook has run (a unit test, or an app that removed the hook), values are kept in memory for that run only, and that's logged once.
+## Secrets (`core-settings`)
+
+`SdkSecrets` keeps what an SDK mustn't leave readable on the phone, such as a sign-in or pairing token. It's in the same module as `SdkSettings`, and for SDKs only in the same way: the compiler plugin gives each call the SDK's ID, an SDK reaches only its own secrets, and a call from code the plugin didn't build throws.
+
+```kotlin
+when (val token = SdkSecrets.string("auth_token")) {
+    is Secret.Found -> connect(token.value)
+    Secret.NotStored -> signIn()             // never saved, removed, or lost by the phone
+    Secret.Unavailable -> tryAgainLater()    // still saved; don't sign the user out
+}
+val saved: Boolean = SdkSecrets.setString("auth_token", token)   // null removes it
+SdkSecrets.clear()                                               // on sign-out
+```
+
+Every function suspends: a phone's keystore can take a while, and Core never makes the caller's thread wait for it.
+
+- **Store only what the SDK can get again**, by signing in or pairing again. A phone's keystore can lose its key, after some system updates for one, and the secret is then gone: the read gives `NotStored`. There's no weaker copy to fall back on.
+- **`Unavailable` is not `NotStored`.** It means storage can't be read right now: the phone hasn't been unlocked since it restarted, or its keystore didn't answer in three tries. The secret is still there and a later read may give it. `setString` and `clear` answer false in the same cases, and nothing was changed.
+- **Where, on Android:** a file per SDK, `lokal.secrets.<SDK ID>`, under `lokal/secrets/` in the app's no-backup directory. Each value is encrypted with AES-GCM under a key the Android Keystore makes and keeps. The key may be hardware-backed: that depends on the phone and on whether its secure hardware supports this kind of key, and Core doesn't check, so a phone whose Keystore keeps the key in software is supported too. The key isn't tied to the lock screen or to biometrics, and isn't in StrongBox.
+- **Where, on iOS:** the Keychain, one item per secret under the service `lokal.secrets.<SDK ID>`, readable once the phone has been unlocked after a restart and for this device only.
+- **Never in a backup, never on another phone,** and gone when the app is deleted, on both platforms. The Keychain keeps an app's items when the app is deleted, so Core removes its own the first time it's used after an install.
+- **A secret's key is saved as it is**, so `keys()` and `clear()` work when nothing can be decrypted. Don't put anything secret in a key.
+- **Checking the real storage.** `./gradlew test` runs on the computer, which has neither an Android Keystore nor a Keychain, so it checks Core's logic and the file format with a key of its own. Two more checks use the real thing, and are worth running after a change to this code and before a release:
+  - Android, with a phone or an emulator connected, from `kmp/`: `./gradlew :runtime:core-settings:connectedAndroidDeviceTest`
+  - iOS, with a simulator booted, from the repository's root: `scripts/test-keychain.sh`, which runs the Keychain tests inside a bare app, since the simulator gives a test program no Keychain. The script works from any directory.
+- **Tests** have no keystore. `runSdkTest` in `core-test-kit` keeps secrets in memory, empty at the start of each test; `SdkSecrets.keepInMemory()` does the same by hand, after opting in to `SettingsToolingApi`.
+
+Core reports each kind of trouble as a non-fatal of its own, once per app run, so its frequency shows in the app's crash reporter. None carries a secret's value.
+
+| Event | When | Details |
+|---|---|---|
+| `storage_not_started` | Android: used before Core's startup hook ran. Settings are then kept in memory; secrets are `Unavailable` | `store` |
+| `secrets_locked` | The phone hasn't been unlocked since it restarted. Expected, and the largest group | `store` |
+| `secrets_retried` | The keystore was busy and answered on a later try. The SDK got its answer | `store`, `tries`, `error` |
+| `secrets_unavailable` | The keystore didn't answer in three tries | `store`, `tries`, `error` |
+| `secrets_lost` | A secret couldn't be decrypted any more and was removed | `store`, `key`, `error` |
+| `secrets_key_replaced` | Android: the Keystore's key couldn't be used any more and Core made a new one. Every SDK's saved secrets on that phone are lost; each read of one then reports `secrets_lost`. Reported each time it happens | `error` |
 
 ## Images (`core-images`)
 
@@ -282,6 +328,8 @@ The convention also gives every KMP module what its tests need, so a module can 
 - `lokalSdk { skipIosTestBinaries("why") }` leaves a module's tests to Android host tests only. For a module whose vendor framework can be bound (cinterop needs its headers) but not linked into an iOS test executable.
 - The generated `SdkInfo` carries `version`, the build's project version, so `LokalPaymentSdk.VERSION` or `CALLING_SDK_VERSION` can read it instead of generating their own constant.
 - Every module's public ABI is recorded in `api/` and checked: the producer turns Kotlin's ABI validation on, and `checkKotlinAbi` (part of `check`) fails when a dump changes. SDKs and apps are compiled against the published binary, so a removed or changed entry point breaks them at runtime, not at their compile time. On first adoption, run `updateKotlinAbi` once and commit the dumps; after a deliberate change, run it again and review the diff. The Android dump (`api/android/<module>.api`) comes from the producer plugin itself, because Kotlin's validation doesn't see the target the KMP Android library plugin creates. A module nothing outside the SDK links to can say `lokalSdk { uncheckedAbi("why") }`.
+- **Some lists grow.** Within a release line Core only adds API, and that includes new entries in its closed lists: a new `Permission` or `PermissionState`, a new `FullScreenSetting`, a new `LogLevel`. An SDK compiled against an older Core then meets a value it has never heard of. So a `when` over one of them needs an `else` branch that does something safe, such as treating an unknown permission state as not granted; without one, the SDK throws at that value on a newer Core.
+- **The Gradle side is recorded too.** The modules an SDK's own Gradle plugin is compiled against (`host-spi`, `host-android-spi`, `settings-spi`, `producer-tools`) and the producer plugin's `lokalSdk { }` and `lokalLogging { }` blocks keep their API in `api/` in the same way. What a build writes as text isn't in those files, so tests named `PublishedNamesTest` hold it: the plugins' IDs, the build-script blocks' names, the `sdkNickname` and `lokal.core.apiCheck` properties, and the `validateLokalProducer` task.
 
 `core-runtime` exposes every project under `:runtime` as API. Add future public runtime projects there once; the bundle and build-generated Apple export manifest discover them centrally. Gradle/compiler plugins are separate artifacts and never become runtime dependencies. The host plugin expands a `core-runtime` contribution into explicit API dependencies/Apple exports for all bundled runtime modules, avoiding blanket transitive export of unrelated third-party libraries.
 
@@ -320,9 +368,11 @@ SDK code imports the same Core object everywhere:
 ```kotlin
 import com.lokalapps.sdk.core.logging.Log
 Log.i { "Connected" }
+Log.w(tag = "audio") { "Route changed twice" }
+Log.e(throwable = failure, tag = "audio") { "Couldn't start the microphone" }
 ```
 
-For something that shouldn't happen, `Log.unexpected(event, keys, cause) { message }` reports a non-fatal to the app's crash reporter: `event` is a stable snake_case name for grouping (it lands in the `event` extra), `keys` the details, and `cause` the exception; without one, an `UnexpectedState` with the message stands in. Expected trouble, such as a network drop, stays an ordinary log line. The compiler attributes it to the SDK like the other calls.
+For something that shouldn't happen, `Log.unexpected(event, keys, throwable) { message }` reports a non-fatal to the app's crash reporter: `event` is a stable snake_case name for grouping (it lands in the `event` extra), `keys` the details, and `throwable` the exception; without one, an `UnexpectedState` with the message stands in. Expected trouble, such as a network drop, stays an ordinary log line. The compiler attributes it to the SDK like the other calls.
 
 The compiler transforms resolved calls to Core's binary entry points with constant identity arguments. Those compiler-only entry points are opt-in protected in Kotlin and hidden from the public Swift/Objective-C API. No stack inspection, reflection or SDK-specific logger facade is used. Attribution refers to the module containing the log statement, not the original initiator of a call chain. Direct function references such as `Log::w` fail compilation while identification is enabled; use a lambda containing a direct Log call instead, so attribution cannot disappear silently. An uninstrumented consumer's own Core Log calls have no SDK prefix.
 

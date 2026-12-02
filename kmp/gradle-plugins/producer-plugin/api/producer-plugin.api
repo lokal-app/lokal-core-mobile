@@ -1,0 +1,12 @@
+public abstract class com/lokalapps/sdk/core/producer/LokalLoggingExtension {
+	public fun <init> ()V
+	public abstract fun getIdentifierEnabled ()Lorg/gradle/api/provider/Property;
+}
+
+public abstract class com/lokalapps/sdk/core/producer/LokalSdkExtension {
+	public fun <init> ()V
+	public final fun allowNoTests (Ljava/lang/String;)V
+	public final fun skipIosTestBinaries (Ljava/lang/String;)V
+	public final fun uncheckedAbi (Ljava/lang/String;)V
+}
+

@@ -15,6 +15,9 @@ class PrintingLoggerTest {
         logger.w { "warn" }
         logger.e(failure, "checkout") { "error" }
         logger.e { "untagged" }
+        logger.d("setup") { "tagged debug" }
+        logger.i(tag = "setup") { "tagged info" }
+        logger.w("setup") { "tagged warn" }
         assertEquals(
             listOf(
                 Printed(LogLevel.DEBUG, "Lokal", "debug", null),
@@ -22,6 +25,9 @@ class PrintingLoggerTest {
                 Printed(LogLevel.WARN, "Lokal", "warn", null),
                 Printed(LogLevel.ERROR, "checkout", "error", failure),
                 Printed(LogLevel.ERROR, "Lokal", "untagged", null),
+                Printed(LogLevel.DEBUG, "setup", "tagged debug", null),
+                Printed(LogLevel.INFO, "setup", "tagged info", null),
+                Printed(LogLevel.WARN, "setup", "tagged warn", null),
             ),
             printed,
         )

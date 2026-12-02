@@ -47,11 +47,11 @@ Then run `npx expo prebuild`. On iOS, the first prebuild builds the Kotlin frame
 import { LokalCore, LokalLogger } from '@lokal-app/react-native-core';
 
 const logger = LokalLogger.create();
-logger.addCallDListener(({ message, forceLog }) => console.debug(message));
-logger.addCallIListener(({ message }) => console.info(message));
-logger.addCallWListener(({ message }) => console.warn(message));
-logger.addCallEListener(({ message, error, tag }) => console.error(tag, message, error?.description));
-logger.addCallNonFatalListener(({ message, error, extras }) => reportToCrashService(error, message, extras));
+logger.onDebug(({ message, forceLog }) => console.debug(message));
+logger.onInfo(({ message }) => console.info(message));
+logger.onWarn(({ message, tag }) => console.warn(tag, message));
+logger.onError(({ message, error, tag }) => console.error(tag, message, error?.description));
+logger.onNonFatal(({ message, error, extras }) => reportToCrashService(error, message, extras));
 
 LokalCore.setLogger(logger); // Every Lokal SDK writes here now.
 ```
@@ -62,6 +62,7 @@ LokalCore.setLogger(logger); // Every Lokal SDK writes here now.
 - **Lines can come from any thread** on the native side; JS gets them as events, in order.
 - **A JS reload drops the old runtime's loggers.** Make and set a new one, as the app does at startup.
 - **`forceLog`** is true when the SDK asks for a line to be kept even if your app filters its level.
+- **`tag`** is the SDK's own label for a line, such as the part of it the line is from, or null when it gave none. Every level but the non-fatal has one.
 - **Errors** carry `type`, `message`, `description` and `stack`. The type is Java's name on Android (`java.lang.IllegalStateException`) and Kotlin's on iOS (`kotlin.Throwable`).
 - **Setting a destroyed logger** throws `ERR_UNKNOWN_LOKAL_LOGGER`.
 - **`LokalCore.setAppLinesPrinted(false)`** keeps the lines your app's own native code logs through Core's `Log` off the logger, errors too. Log listeners still get them, and non-fatals are still reported. SDK lines are unchanged.

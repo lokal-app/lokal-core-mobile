@@ -155,3 +155,25 @@ subprojects {
         tasks.matching { it.name == "updateKotlinAbi" }.configureEach { dependsOn(update) }
     }
 }
+
+// Kotlin's own message for a failed check says how to overwrite the lists and not what that means, which invites
+// overwriting them to make the error go away. This says it, after that message, as the Android check above says it
+// itself. In GitHub Actions it's an error on the run's page too.
+subprojects {
+    tasks.matching { it.name == "checkKotlinAbi" }.all {
+        val check = this
+        val explain = tasks.register("explainKotlinAbiFailure") {
+            description = "Says what a failed checkKotlinAbi means."
+            onlyIf("checkKotlinAbi failed") { check.state.failure != null }
+            doLast {
+                val message = "The public API of ${project.path} no longer matches its api/ files. An added line is fine: " +
+                    "run ${project.path}:updateKotlinAbi and commit the files. A removed or changed line breaks SDKs " +
+                    "already compiled against Core, so it can only go into the next major version: keep the old " +
+                    "declaration, or see \"The public API\" in CONTRIBUTING.md."
+                logger.error("\n$message\n")
+                if (System.getenv("GITHUB_ACTIONS") == "true") println("::error title=Core's public API changed::$message")
+            }
+        }
+        finalizedBy(explain)
+    }
+}

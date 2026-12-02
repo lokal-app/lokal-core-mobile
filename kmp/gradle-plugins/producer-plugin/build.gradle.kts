@@ -7,6 +7,12 @@ plugins {
 }
 kotlin {
     jvmToolchain(17)
+    // What an SDK's build script sets, `lokalSdk { }` and `lokalLogging { }`, is kept in api/ and checked by `check`.
+    // The rest of this module is the plugin's own and may change.
+    @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class)
+    abiValidation {
+        filters { include { byNames.add("com.lokalapps.sdk.core.producer.Lokal*Extension") } }
+    }
     compilerOptions { jvmTarget.set(JvmTarget.JVM_11); languageVersion.set(KotlinVersion.KOTLIN_2_1); apiVersion.set(KotlinVersion.KOTLIN_2_1) }
 }
 java { sourceCompatibility = JavaVersion.VERSION_11; targetCompatibility = JavaVersion.VERSION_11 }

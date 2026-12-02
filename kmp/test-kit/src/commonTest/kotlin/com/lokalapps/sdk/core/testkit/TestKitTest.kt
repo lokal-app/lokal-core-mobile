@@ -1,6 +1,8 @@
 package com.lokalapps.sdk.core.testkit
 
 import com.lokalapps.sdk.core.logging.Log
+import com.lokalapps.sdk.core.settings.SdkSecrets
+import com.lokalapps.sdk.core.settings.Secret
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -14,7 +16,7 @@ class TestKitTest {
         val before = Log.currentLogger
         runSdkTest { logger ->
             Log.i { "hello" }
-            Log.e(err = IllegalStateException("boom")) { "failed" }
+            Log.e(throwable = IllegalStateException("boom")) { "failed" }
             assertEquals(listOf("hello"), logger.messages(RecordingLogger.Level.INFO))
             assertEquals("boom", logger.entries.last().throwable?.message)
         }
@@ -41,6 +43,16 @@ class TestKitTest {
             runCurrent()
         }
         assertEquals(listOf("cancelled on Main"), assertNotNull(logger).messages(RecordingLogger.Level.INFO))
+    }
+
+    @OptIn(com.lokalapps.sdk.core.settings.CompilerSettingsApi::class)
+    @Test fun eachTestStartsWithNoSecretsAndKeepsItsOwnInMemory() {
+        runSdkTest {
+            assertEquals(Secret.NotStored, SdkSecrets.stringFromSdk("com.example.sdk", "token"))
+            assertTrue(SdkSecrets.setStringFromSdk("com.example.sdk", "token", "saved"))
+            assertEquals("saved", SdkSecrets.stringFromSdk("com.example.sdk", "token").valueOrNull)
+        }
+        runSdkTest { assertEquals(Secret.NotStored, SdkSecrets.stringFromSdk("com.example.sdk", "token")) }
     }
 
     @Test fun jsonHelpersBuildObjectsAndCheckExactKeys() {

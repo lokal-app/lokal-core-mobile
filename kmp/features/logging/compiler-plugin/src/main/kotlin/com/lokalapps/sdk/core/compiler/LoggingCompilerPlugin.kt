@@ -64,7 +64,15 @@ class LoggingCompilerPluginRegistrar : CompilerPluginRegistrar() {
 private const val LOG = "com.lokalapps.sdk.core.logging.Log"
 private val LOG_FUNCTIONS = setOf("d", "i", "w", "e", "nonFatal", "unexpected")
 private const val SETTINGS = "com.lokalapps.sdk.core.settings.SdkSettings"
-private val SETTINGS_FUNCTIONS = setOf("string", "setString")
+private val SETTINGS_FUNCTIONS = setOf(
+    "string", "setString", "boolean", "setBoolean", "int", "setInt", "long", "setLong", "double", "setDouble", "keys", "clear",
+)
+private const val SECRETS = "com.lokalapps.sdk.core.settings.SdkSecrets"
+private val SECRETS_FUNCTIONS = setOf("string", "setString", "keys", "clear")
+
+/** Whether [name] of [owner] is a call that needs the SDK's store: one of `SdkSettings`' or `SdkSecrets`'. */
+private fun isStoreFunction(owner: String?, name: String): Boolean =
+    (owner == SETTINGS && name in SETTINGS_FUNCTIONS) || (owner == SECRETS && name in SECRETS_FUNCTIONS)
 
 /**
  * Gives an SDK's calls to Core its identity: `Log.i { … }` becomes `Log.iFromSdk(sdkId, nickname, module, …)`, and
@@ -85,9 +93,10 @@ private class LoggingIrExtension(
                     messages.report(CompilerMessageSeverity.ERROR,
                         "Lokal logging cannot attribute a Core Log function reference. Use a lambda containing a direct Log.$name call instead.")
                 }
-                if (owner == SETTINGS && name in SETTINGS_FUNCTIONS) {
+                if (isStoreFunction(owner, name)) {
+                    val type = owner.substringAfterLast('.')
                     messages.report(CompilerMessageSeverity.ERROR,
-                        "Lokal settings cannot find the SDK's store through a SdkSettings function reference. Use a lambda containing a direct SdkSettings.$name call instead.")
+                        "Lokal settings cannot find the SDK's store through a $type function reference. Use a lambda containing a direct $type.$name call instead.")
                 }
             }
             override fun visitFunctionReference(expression: IrFunctionReference): IrExpression {
@@ -104,7 +113,7 @@ private class LoggingIrExtension(
                 val owner = original.parent as? IrClass ?: return expression
                 val ownerName = owner.fqNameWhenAvailable?.asString()
                 val name = original.name.asString()
-                if (ownerName == SETTINGS && name in SETTINGS_FUNCTIONS) return settingsCall(expression, owner, name)
+                if (isStoreFunction(ownerName, name)) return settingsCall(expression, owner, name)
                 if (ownerName != LOG || name !in LOG_FUNCTIONS) return expression
                 val target = owner.declarations.filterIsInstance<IrSimpleFunction>().single {
                     it.name.asString() == "${name}FromSdk" && it.parameters.size == original.parameters.size + 3
@@ -119,7 +128,7 @@ private class LoggingIrExtension(
                 }
             }
 
-            /** `SdkSettings.string(key)` becomes `SdkSettings.stringFromSdk(settingsId, key)`. */
+            /** `SdkSettings.string(key)` becomes `SdkSettings.stringFromSdk(settingsId, key)`, and `SdkSecrets`' calls likewise. */
             private fun settingsCall(expression: IrCall, owner: IrClass, name: String): IrExpression {
                 val original = expression.symbol.owner
                 val target = owner.declarations.filterIsInstance<IrSimpleFunction>().single {
@@ -127,7 +136,7 @@ private class LoggingIrExtension(
                 }
                 val builder = DeclarationIrBuilder(pluginContext, target.symbol, expression.startOffset, expression.endOffset)
                 return builder.irCall(target.symbol).apply {
-                    arguments[0] = expression.arguments[0] // SdkSettings dispatch receiver
+                    arguments[0] = expression.arguments[0] // SdkSettings' or SdkSecrets' dispatch receiver
                     arguments[1] = builder.irString(settingsId)
                     for (index in 1 until expression.arguments.size) arguments[index + 1] = expression.arguments[index]
                 }

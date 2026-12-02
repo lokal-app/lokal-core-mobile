@@ -38,7 +38,7 @@ class LogListenerTest {
         var evaluations = 0
         val printed = mutableListOf<String>()
         Log.setLogger(object : FilteringTestLogger() {
-            override fun i(forceLog: Boolean, message: () -> String) { printed += message(); printed += message() }
+            override fun i(tag: String?, forceLog: Boolean, message: () -> String) { printed += message(); printed += message() }
         })
         Log.addListener(listener)
         Log.d { evaluations++; "filtered" }
@@ -61,7 +61,7 @@ class LogListenerTest {
     @Test fun aTapThatThrowsCostsNeitherTheOtherTapsNorTheLogger() {
         val printed = mutableListOf<String>()
         Log.setLogger(object : FilteringTestLogger() {
-            override fun w(forceLog: Boolean, message: () -> String) { printed += message() }
+            override fun w(tag: String?, forceLog: Boolean, message: () -> String) { printed += message() }
         })
         val broken = LogListener { _, _, _, _ -> error("listener failure") }
         Log.addListener(broken)

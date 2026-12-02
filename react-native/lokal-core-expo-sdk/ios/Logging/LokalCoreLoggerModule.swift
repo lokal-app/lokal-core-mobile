@@ -87,21 +87,21 @@ private final class JsLogger: NSObject, LokalLogger {
     self.emit = emit
   }
 
-  func d(forceLog: Bool, message: () -> String) {
-    send(callDebug, ["forceLog": forceLog, "message": message()])
+  func d(tag: String?, forceLog: Bool, message: () -> String) {
+    send(callDebug, ["tag": tag ?? NSNull(), "forceLog": forceLog, "message": message()])
   }
 
-  func i(forceLog: Bool, message: () -> String) {
-    send(callInfo, ["forceLog": forceLog, "message": message()])
+  func i(tag: String?, forceLog: Bool, message: () -> String) {
+    send(callInfo, ["tag": tag ?? NSNull(), "forceLog": forceLog, "message": message()])
   }
 
-  func w(forceLog: Bool, message: () -> String) {
-    send(callWarning, ["forceLog": forceLog, "message": message()])
+  func w(tag: String?, forceLog: Bool, message: () -> String) {
+    send(callWarning, ["tag": tag ?? NSNull(), "forceLog": forceLog, "message": message()])
   }
 
-  func e(err: KotlinThrowable?, tag: String?, forceLog: Bool, message: () -> String) {
+  func e(throwable: KotlinThrowable?, tag: String?, forceLog: Bool, message: () -> String) {
     send(callError, [
-      "error": err?.toJsError() ?? NSNull(),
+      "error": throwable?.toJsError() ?? NSNull(),
       "tag": tag ?? NSNull(),
       "forceLog": forceLog,
       "message": message(),
