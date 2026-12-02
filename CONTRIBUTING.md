@@ -17,7 +17,7 @@ npm install
 npm --workspace @lokal-app/react-native-core test
 ```
 
-`test` runs the Gradle plugins' tests and every module's common, Android and iOS simulator tests. Without a Mac, the iOS tests and the iOS half of the API check can't run (use `checkAndroidAbi` for the Android half); CI runs all of it on every pull request.
+`test` runs the Gradle plugins' tests and every module's common, Android and iOS simulator tests. Without a Mac, the iOS tests and the iOS half of the API check can't run (use `checkAndroidAbi` for the Android half); CI runs all of it when a pull request is merged.
 
 ## The public API
 
@@ -39,7 +39,7 @@ Read the diff. An added line is fine. A removed or changed line can only go into
 
 - Branch from `main`, and keep a pull request to one change.
 - Add or update tests for what you change.
-- CI must pass: the Kotlin and React Native checks run on every pull request.
+- CI must pass: the Kotlin and React Native checks run when a maintainer sends the pull request to the merge queue, on `main` with the change applied. It's merged only if they pass, so run the checks above yourself first.
 - Add a line to [CHANGELOG.md](CHANGELOG.md) under **Unreleased** when the change is one a user of Core would notice.
 
 ## Licence
