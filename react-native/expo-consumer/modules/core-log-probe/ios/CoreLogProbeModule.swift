@@ -7,9 +7,9 @@ public final class CoreLogProbeModule: Module {
   public func definition() -> ModuleDefinition {
     Name("CoreLogProbe")
 
-    Function("d") { (message: String, forceLog: Bool) in Log.shared.d(tag: nil, forceLog: forceLog) { message } }
-    Function("i") { (message: String, forceLog: Bool) in Log.shared.i(tag: nil, forceLog: forceLog) { message } }
-    Function("w") { (message: String, forceLog: Bool) in Log.shared.w(tag: nil, forceLog: forceLog) { message } }
+    Function("d") { (message: String, forceLog: Bool, tag: String?) in Log.shared.d(tag: tag, forceLog: forceLog) { message } }
+    Function("i") { (message: String, forceLog: Bool, tag: String?) in Log.shared.i(tag: tag, forceLog: forceLog) { message } }
+    Function("w") { (message: String, forceLog: Bool, tag: String?) in Log.shared.w(tag: tag, forceLog: forceLog) { message } }
 
     Function("e") { (message: String, forceLog: Bool, tag: String?, withError: Bool) in
       let error = withError ? KotlinThrowable(message: "Probe error") : nil
