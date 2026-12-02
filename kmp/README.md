@@ -271,13 +271,13 @@ Every function suspends: a phone's keystore can take a while, and Core never mak
 
 - **Store only what the SDK can get again**, by signing in or pairing again. A phone's keystore can lose its key, after some system updates for one, and the secret is then gone: the read gives `NotStored`. There's no weaker copy to fall back on.
 - **`Unavailable` is not `NotStored`.** It means storage can't be read right now: the phone hasn't been unlocked since it restarted, or its keystore didn't answer in three tries. The secret is still there and a later read may give it. `setString` and `clear` answer false in the same cases, and nothing was changed.
-- **Where, on Android:** a file per SDK, `lokal.secrets.<SDK ID>`, under `lokal/secrets/` in the app's no-backup directory. Each value is encrypted with AES-GCM under a key the Android Keystore makes and keeps in the phone's secure hardware. The key isn't tied to the lock screen or to biometrics, and isn't in StrongBox.
+- **Where, on Android:** a file per SDK, `lokal.secrets.<SDK ID>`, under `lokal/secrets/` in the app's no-backup directory. Each value is encrypted with AES-GCM under a key the Android Keystore makes and keeps: in the phone's secure hardware where the phone has that, in the Keystore's own software store where it doesn't. Core doesn't check which. The key isn't tied to the lock screen or to biometrics, and isn't in StrongBox.
 - **Where, on iOS:** the Keychain, one item per secret under the service `lokal.secrets.<SDK ID>`, readable once the phone has been unlocked after a restart and for this device only.
 - **Never in a backup, never on another phone,** and gone when the app is deleted, on both platforms. The Keychain keeps an app's items when the app is deleted, so Core removes its own the first time it's used after an install.
 - **A secret's key is saved as it is**, so `keys()` and `clear()` work when nothing can be decrypted. Don't put anything secret in a key.
 - **Checking the real storage.** `./gradlew test` runs on the computer, which has neither an Android Keystore nor a Keychain, so it checks Core's logic and the file format with a key of its own. Two more checks use the real thing, and are worth running after a change to this code and before a release:
-  - Android, with a phone or an emulator connected: `./gradlew :runtime:core-settings:connectedAndroidDeviceTest`
-  - iOS, with a simulator booted: `scripts/test-keychain.sh`, which runs the Keychain tests inside a bare app, since the simulator gives a test program no Keychain.
+  - Android, with a phone or an emulator connected, from `kmp/`: `./gradlew :runtime:core-settings:connectedAndroidDeviceTest`
+  - iOS, with a simulator booted, from the repository's root: `scripts/test-keychain.sh`, which runs the Keychain tests inside a bare app, since the simulator gives a test program no Keychain. The script works from any directory.
 - **Tests** have no keystore. `runSdkTest` in `core-test-kit` keeps secrets in memory, empty at the start of each test; `SdkSecrets.keepInMemory()` does the same by hand, after opting in to `SettingsToolingApi`.
 
 Core reports each kind of trouble as a non-fatal of its own, once per app run, so its frequency shows in the app's crash reporter. None carries a secret's value.

@@ -142,7 +142,11 @@ internal class KeychainVault(private val installMarker: () -> String?) : SecretV
         // Readable before the phone's first unlock too: a marker that couldn't be read would look like a new install.
         val protection = mapOf<Any?, Any?>(NSFileProtectionKey to NSFileProtectionNone)
         files.createDirectoryAtPath(marker.substringBeforeLast('/'), withIntermediateDirectories = true, attributes = protection, error = null)
-        files.createFileAtPath(marker, contents = null, attributes = protection)
+        // Without the marker the next launch would take this one's secrets for an earlier install's and remove them,
+        // so nothing is saved until it's there.
+        if (!files.createFileAtPath(marker, contents = null, attributes = protection) && !files.fileExistsAtPath(marker)) {
+            return VaultResult.Busy("install_marker")
+        }
         return VaultResult.Done(Unit)
     }
 

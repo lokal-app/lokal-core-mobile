@@ -49,7 +49,7 @@ object SdkSecrets {
      * keystore to use. Call it again for an empty store.
      */
     @SettingsToolingApi
-    fun keepInMemory() { secrets = SecretStore(MemoryVault(), secretsDispatcher) }
+    fun keepInMemory() { secrets = SecretStore(MemoryVault(), secretsDispatcher.limitedParallelism(1)) }
 
     private fun checkedStore(name: String): String = name.also { requireStoreName(it) }
     private fun checkedKey(key: String): String = key.also { require(it.isNotEmpty()) { "A secret needs a key." } }

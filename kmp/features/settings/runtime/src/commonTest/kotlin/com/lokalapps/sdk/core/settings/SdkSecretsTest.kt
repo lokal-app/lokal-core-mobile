@@ -12,7 +12,11 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.test.runTest
 
 @OptIn(CompilerSettingsApi::class, SettingsToolingApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -149,6 +153,16 @@ class SdkSecretsTest {
         assertEquals("payment's", SdkSecrets.stringFromSdk(payment, "token").valueOrNull)
         SdkSecrets.keepInMemory()
         assertEquals(Secret.NotStored, SdkSecrets.stringFromSdk(payment, "token"))
+    }
+
+    /** The memory vault has no lock of its own; calls from many threads at once mustn't lose a secret. */
+    @Test fun secretsKeptInMemorySurviveCallsFromManyThreadsAtOnce() = runTest {
+        SdkSecrets.keepInMemory()
+        withContext(Dispatchers.Default) {
+            (1..300).map { index -> async { SdkSecrets.setStringFromSdk(calling, "key-$index", "value-$index") } }.awaitAll()
+        }
+        assertEquals(300, SdkSecrets.keysFromSdk(calling).size)
+        assertEquals("value-150", SdkSecrets.stringFromSdk(calling, "key-150").valueOrNull)
     }
 
     @Test fun aStoreNeedsAValidNameAndASecretAKey() = runTest {

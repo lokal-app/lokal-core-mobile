@@ -24,6 +24,26 @@ class SdkSettingsTest {
         assertNull(NSUserDefaults.standardUserDefaults.dictionaryRepresentation()["ringtone"])
     }
 
+    /**
+     * A suite also answers from the global domain, which has the system's own keys such as the locale, and from the
+     * defaults the app registered. An SDK reads only what it saved.
+     */
+    @Test fun aKeyTheSdkNeverSavedIsNotAnsweredFromTheAppsOrTheSystemsDefaults() {
+        NSUserDefaults.standardUserDefaults.registerDefaults(mapOf<Any?, Any?>("registered_by_the_app" to "host-default"))
+        NSUserDefaults.standardUserDefaults.setObject("host-value", "saved_by_the_app")
+        try {
+            assertNull(SdkSettings.stringFromSdk(calling, "registered_by_the_app"))
+            assertNull(SdkSettings.stringFromSdk(calling, "saved_by_the_app"))
+            assertNull(SdkSettings.stringFromSdk(calling, "AppleLocale"))
+            SdkSettings.setStringFromSdk(calling, "registered_by_the_app", "the SDK's own")
+            assertEquals("the SDK's own", SdkSettings.stringFromSdk(calling, "registered_by_the_app"))
+            SdkSettings.clearFromSdk(calling)
+            assertNull(SdkSettings.stringFromSdk(calling, "registered_by_the_app"))
+        } finally {
+            NSUserDefaults.standardUserDefaults.removeObjectForKey("saved_by_the_app")
+        }
+    }
+
     @Test fun keysAreTheStoresOwnAndNotTheGlobalDomains() {
         assertTrue(SdkSettings.keysFromSdk(calling).isEmpty())
         SdkSettings.setStringFromSdk(calling, "ringtone", "bell")

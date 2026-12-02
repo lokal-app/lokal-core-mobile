@@ -165,6 +165,17 @@ class FileSecretVaultTest {
         assertEquals(VaultResult.NotStarted, notStarted.clear(calling))
     }
 
+    /** `File.delete` answers false without throwing. A store that's still there mustn't be reported as cleared. */
+    @Test fun aStoreThatCannotBeDeletedIsNotReportedCleared() {
+        // A directory with something in it, where the store's file would be: it can't be deleted as a file is.
+        file(calling).mkdirs()
+        File(file(calling), "kept").writeText("x")
+        assertEquals("file:IOException", assertIs<VaultResult.Busy>(vault.clear(calling)).code)
+        assertTrue(file(calling).exists())
+        // One that's already gone is cleared.
+        assertIs<VaultResult.Done<Unit>>(vault.clear(payment))
+    }
+
     @Test fun aDirectoryThatCannotBeMadeIsWorthAnotherTry() {
         val blocked = File(directory, "a-file").apply { writeText("x") }
         val vault = FileSecretVault({ File(blocked, "inside") }, cipher)

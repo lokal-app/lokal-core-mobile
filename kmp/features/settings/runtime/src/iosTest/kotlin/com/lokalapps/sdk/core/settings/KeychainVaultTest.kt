@@ -3,6 +3,7 @@ package com.lokalapps.sdk.core.settings
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -88,6 +89,25 @@ class KeychainVaultTest {
         write(vault, calling, "token", "replaced")
         val protection = vault.attributes("pdmn", mapOf(kSecAttrService to "lokal.secrets.$calling"))
         assertEquals(setOf("cku"), done(protection))
+    }
+
+    /**
+     * Without the marker the next launch would take this launch's secrets for an earlier install's and remove them.
+     * So while it can't be written, nothing is saved.
+     */
+    @Test fun nothingIsSavedUntilTheInstallMarkerCanBeWritten() {
+        if (!available) return
+        // A file where the marker's directory would be: neither the directory nor the marker can be created.
+        val blocked = NSTemporaryDirectory() + "lokal-keychain-test-blocked-" + NSUUID().UUIDString
+        assertTrue(NSFileManager.defaultManager.createFileAtPath(blocked, contents = null, attributes = null))
+        try {
+            val unmarked = KeychainVault(installMarker = { "$blocked/lokal/installed" })
+            assertEquals("install_marker", assertIs<VaultResult.Busy>(unmarked.write(calling, "token", "value")).code)
+            assertIs<VaultResult.Busy>(unmarked.read(calling, "token"))
+            assertNull(read(KeychainVault(installMarker = { null }), calling, "token"))
+        } finally {
+            NSFileManager.defaultManager.removeItemAtPath(blocked, error = null)
+        }
     }
 
     /** The Keychain keeps an app's items when the app is deleted; the marker file goes with the app. */

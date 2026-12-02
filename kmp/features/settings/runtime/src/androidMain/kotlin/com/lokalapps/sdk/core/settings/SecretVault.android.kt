@@ -86,7 +86,7 @@ internal class FileSecretVault(private val directory: () -> File?, private val c
 
     override fun clear(store: String): VaultResult<Unit> = locked {
         val file = file(store) ?: return@locked VaultResult.NotStarted
-        file.delete()
+        remove(file)
         VaultResult.Done(Unit)
     }
 
@@ -113,9 +113,17 @@ internal class FileSecretVault(private val directory: () -> File?, private val c
         }.toMap()
     }
 
+    /**
+     * Removes [file]. `File.delete` says false and throws nothing when it couldn't, and a secret that is still there
+     * mustn't be reported as removed, so that's a failure here. A file that's already gone is fine.
+     */
+    private fun remove(file: File) {
+        if (!file.delete() && file.exists()) throw java.io.IOException("can't delete $file")
+    }
+
     private fun save(file: File, entries: Map<String, ByteArray>) {
         if (entries.isEmpty()) {
-            file.delete()
+            remove(file)
             return
         }
         val parent = file.parentFile ?: throw java.io.IOException("no directory for $file")
@@ -132,8 +140,9 @@ internal class FileSecretVault(private val directory: () -> File?, private val c
 }
 
 /**
- * AES-GCM with a key the Android Keystore makes and keeps: it never leaves the phone's secure hardware, so the file's
- * values can't be read anywhere else. The key isn't tied to the lock screen or to biometrics, which would make Android
+ * AES-GCM with a key the Android Keystore makes and keeps, so the file's values can't be read anywhere else. The
+ * Keystore keeps it in the phone's secure hardware where the phone has that, and in its own software store where it
+ * doesn't; this doesn't check which. The key isn't tied to the lock screen or to biometrics, which would make Android
  * throw it away when the user changes either, and it isn't in StrongBox, which fails on some phones.
  *
  * A sealed value is the 12-byte nonce the Keystore picked, then the ciphertext and its tag.

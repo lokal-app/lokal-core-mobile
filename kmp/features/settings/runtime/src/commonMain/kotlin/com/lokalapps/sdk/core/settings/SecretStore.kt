@@ -121,7 +121,10 @@ internal const val RETRIED_EVENT = "secrets_retried"
 internal const val UNAVAILABLE_EVENT = "secrets_unavailable"
 internal const val LOST_EVENT = "secrets_lost"
 
-/** Secrets kept in memory, for tests. */
+/**
+ * Secrets kept in memory, for tests. It has no lock of its own: [SdkSecrets.keepInMemory] runs it one call at a time,
+ * where the platforms' vaults lock themselves.
+ */
 internal class MemoryVault : SecretVault {
     private val stores = mutableMapOf<String, MutableMap<String, String>>()
 
