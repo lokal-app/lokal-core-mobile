@@ -10,17 +10,18 @@ export type LokalLogError = {
   stack: string | null;
 };
 
-/** A `d`, `i` or `w` call. */
+/** A debug, info or warning line. */
 export type LokalLoggerMessageCall = {
+  /** The caller's own label for the line, such as the part of the SDK it's from, or null when it gave none. */
+  tag: string | null;
   /** True when the SDK asks for this line to be kept even if the app filters its level. */
   forceLog: boolean;
   message: string;
 };
 
-/** An `e` call. */
+/** An error line. */
 export type LokalLoggerErrorCall = LokalLoggerMessageCall & {
   error: LokalLogError | null;
-  tag: string | null;
 };
 
 /** A `nonFatal` call: something the app should report to its crash or error service. */
@@ -126,25 +127,30 @@ export class LokalLogger {
     loggerModule.destroy(this.handle);
   }
 
-  addCallDListener(listener: (call: LokalLoggerMessageCall) => void): LokalSubscription {
-    return this.listen('callD', ({ forceLog, message }) => listener({ forceLog, message }));
+  /** Calls [listener] with each debug line. */
+  onDebug(listener: (call: LokalLoggerMessageCall) => void): LokalSubscription {
+    return this.listen('callD', ({ tag, forceLog, message }) => listener({ tag: tag ?? null, forceLog, message }));
   }
 
-  addCallIListener(listener: (call: LokalLoggerMessageCall) => void): LokalSubscription {
-    return this.listen('callI', ({ forceLog, message }) => listener({ forceLog, message }));
+  /** Calls [listener] with each info line. */
+  onInfo(listener: (call: LokalLoggerMessageCall) => void): LokalSubscription {
+    return this.listen('callI', ({ tag, forceLog, message }) => listener({ tag: tag ?? null, forceLog, message }));
   }
 
-  addCallWListener(listener: (call: LokalLoggerMessageCall) => void): LokalSubscription {
-    return this.listen('callW', ({ forceLog, message }) => listener({ forceLog, message }));
+  /** Calls [listener] with each warning line. */
+  onWarn(listener: (call: LokalLoggerMessageCall) => void): LokalSubscription {
+    return this.listen('callW', ({ tag, forceLog, message }) => listener({ tag: tag ?? null, forceLog, message }));
   }
 
-  addCallEListener(listener: (call: LokalLoggerErrorCall) => void): LokalSubscription {
+  /** Calls [listener] with each error line. */
+  onError(listener: (call: LokalLoggerErrorCall) => void): LokalSubscription {
     return this.listen('callE', ({ error, tag, forceLog, message }) =>
       listener({ error: error ?? null, tag: tag ?? null, forceLog, message }),
     );
   }
 
-  addCallNonFatalListener(listener: (call: LokalLoggerNonFatalCall) => void): LokalSubscription {
+  /** Calls [listener] with each non-fatal: something the app should report to its crash or error service. */
+  onNonFatal(listener: (call: LokalLoggerNonFatalCall) => void): LokalSubscription {
     return this.listen('callNonFatal', ({ error, extras, message }) => listener({ error, extras, message }));
   }
 

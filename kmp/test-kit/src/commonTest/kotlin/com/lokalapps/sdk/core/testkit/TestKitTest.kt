@@ -16,7 +16,7 @@ class TestKitTest {
         val before = Log.currentLogger
         runSdkTest { logger ->
             Log.i { "hello" }
-            Log.e(err = IllegalStateException("boom")) { "failed" }
+            Log.e(throwable = IllegalStateException("boom")) { "failed" }
             assertEquals(listOf("hello"), logger.messages(RecordingLogger.Level.INFO))
             assertEquals("boom", logger.entries.last().throwable?.message)
         }

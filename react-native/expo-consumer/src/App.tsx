@@ -40,13 +40,13 @@ export default function App() {
       setLines((all) => [{ id: nextId.current++, level, text }, ...all].slice(0, 50));
     const made = LokalLogger.create();
     const subscriptions = [
-      made.addCallDListener((c) => add('d', `${c.message} · forceLog=${c.forceLog}`)),
-      made.addCallIListener((c) => add('i', `${c.message} · forceLog=${c.forceLog}`)),
-      made.addCallWListener((c) => add('w', `${c.message} · forceLog=${c.forceLog}`)),
-      made.addCallEListener((c) =>
+      made.onDebug((c) => add('d', `${c.message} · forceLog=${c.forceLog}`)),
+      made.onInfo((c) => add('i', `${c.message} · forceLog=${c.forceLog}`)),
+      made.onWarn((c) => add('w', `${c.message} · forceLog=${c.forceLog}`)),
+      made.onError((c) =>
         add('e', `${c.message} · tag=${c.tag} · forceLog=${c.forceLog} · error=${c.error?.description ?? 'none'}`),
       ),
-      made.addCallNonFatalListener((c) =>
+      made.onNonFatal((c) =>
         add('nonFatal', `${c.message} · extras=${JSON.stringify(c.extras)} · error=${c.error.description}`),
       ),
     ];

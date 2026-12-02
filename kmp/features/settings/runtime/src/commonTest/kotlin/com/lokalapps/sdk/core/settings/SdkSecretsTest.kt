@@ -55,10 +55,10 @@ class SdkSecretsTest {
     @BeforeTest fun recordReports() {
         previousLogger = Log.currentLogger
         Log.setLogger(object : LokalLogger {
-            override fun d(forceLog: Boolean, message: () -> String) = Unit
-            override fun i(forceLog: Boolean, message: () -> String) = Unit
-            override fun w(forceLog: Boolean, message: () -> String) { warnings += message() }
-            override fun e(err: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) = Unit
+            override fun d(tag: String?, forceLog: Boolean, message: () -> String) = Unit
+            override fun i(tag: String?, forceLog: Boolean, message: () -> String) = Unit
+            override fun w(tag: String?, forceLog: Boolean, message: () -> String) { warnings += message() }
+            override fun e(throwable: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) = Unit
             override fun nonFatal(throwable: Throwable, extras: Map<String, String>, message: () -> String) { reports += extras }
         })
     }

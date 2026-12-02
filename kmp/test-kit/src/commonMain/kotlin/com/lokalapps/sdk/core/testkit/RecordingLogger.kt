@@ -30,11 +30,11 @@ class RecordingLogger : LokalLogger {
 
     fun clear() = recorded.clear()
 
-    override fun d(forceLog: Boolean, message: () -> String) { recorded += Entry(Level.DEBUG, message()) }
-    override fun i(forceLog: Boolean, message: () -> String) { recorded += Entry(Level.INFO, message()) }
-    override fun w(forceLog: Boolean, message: () -> String) { recorded += Entry(Level.WARN, message()) }
-    override fun e(err: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) {
-        recorded += Entry(Level.ERROR, message(), err, tag)
+    override fun d(tag: String?, forceLog: Boolean, message: () -> String) { recorded += Entry(Level.DEBUG, message(), tag = tag) }
+    override fun i(tag: String?, forceLog: Boolean, message: () -> String) { recorded += Entry(Level.INFO, message(), tag = tag) }
+    override fun w(tag: String?, forceLog: Boolean, message: () -> String) { recorded += Entry(Level.WARN, message(), tag = tag) }
+    override fun e(throwable: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) {
+        recorded += Entry(Level.ERROR, message(), throwable, tag)
     }
     override fun nonFatal(throwable: Throwable, extras: Map<String, String>, message: () -> String) {
         recorded += Entry(Level.NON_FATAL, message(), throwable, extras = extras)

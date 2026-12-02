@@ -23,11 +23,11 @@ class ProducerIntegrationTest {
         val messages = mutableListOf<String>()
         val failure = IllegalStateException("failure")
         Log.setLogger(object : LokalLogger {
-            override fun d(forceLog: Boolean, message: () -> String) { assertFalse(forceLog); messages += message() }
-            override fun i(forceLog: Boolean, message: () -> String) { messages += message() }
-            override fun w(forceLog: Boolean, message: () -> String) { messages += message() }
-            override fun e(err: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) {
-                assertNull(err); assertEquals("original", tag); assertTrue(forceLog); messages += message()
+            override fun d(tag: String?, forceLog: Boolean, message: () -> String) { assertFalse(forceLog); messages += message() }
+            override fun i(tag: String?, forceLog: Boolean, message: () -> String) { messages += message() }
+            override fun w(tag: String?, forceLog: Boolean, message: () -> String) { messages += message() }
+            override fun e(throwable: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) {
+                assertNull(throwable); assertEquals("original", tag); assertTrue(forceLog); messages += message()
             }
             override fun nonFatal(throwable: Throwable, extras: Map<String, String>, message: () -> String) {
                 assertSame(failure, throwable); lastExtras = extras; messages += message()
@@ -47,6 +47,21 @@ class ProducerIntegrationTest {
         assertEquals("1.0.0", CoreInfo.version)
         assertEquals(CoreInfo.version, ProviderInfo.version)
         assertEquals("core", CoreSdkInfo.identity.nickname)
+    }
+    /** A tag on a level other than `e` survives the rewrite to the SDK's call, with the SDK's prefix on the message. */
+    @Test fun aTaggedCallKeepsItsTag() {
+        val lines = mutableListOf<Pair<String?, String>>()
+        Log.setLogger(object : LokalLogger {
+            override fun d(tag: String?, forceLog: Boolean, message: () -> String) = Unit
+            override fun i(tag: String?, forceLog: Boolean, message: () -> String) { lines += tag to message() }
+            override fun w(tag: String?, forceLog: Boolean, message: () -> String) = Unit
+            override fun e(throwable: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) = Unit
+            override fun nonFatal(throwable: Throwable, extras: Map<String, String>, message: () -> String) = Unit
+        })
+        taggedMessage()
+        val (tag, message) = lines.single()
+        assertEquals("setup", tag)
+        assertTrue(message.endsWith("tagged"))
     }
     private var lastExtras: Map<String, String> = emptyMap()
     @Test fun filteringKeepsMessageLazy() { lazyMessage() }

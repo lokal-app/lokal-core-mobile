@@ -12,11 +12,11 @@ internal class PrintingLogger(
     @Volatile var debugBuild: Boolean = platformIsDebugBinary()
     @Volatile var nonFatalReporter: ((Throwable, Map<String, String>, String) -> Unit)? = null
 
-    override fun d(forceLog: Boolean, message: () -> String) = write(LogLevel.DEBUG, null, null, forceLog, message)
-    override fun i(forceLog: Boolean, message: () -> String) = write(LogLevel.INFO, null, null, forceLog, message)
-    override fun w(forceLog: Boolean, message: () -> String) = write(LogLevel.WARN, null, null, forceLog, message)
-    override fun e(err: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) =
-        write(LogLevel.ERROR, tag, err, forceLog, message)
+    override fun d(tag: String?, forceLog: Boolean, message: () -> String) = write(LogLevel.DEBUG, tag, null, forceLog, message)
+    override fun i(tag: String?, forceLog: Boolean, message: () -> String) = write(LogLevel.INFO, tag, null, forceLog, message)
+    override fun w(tag: String?, forceLog: Boolean, message: () -> String) = write(LogLevel.WARN, tag, null, forceLog, message)
+    override fun e(throwable: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) =
+        write(LogLevel.ERROR, tag, throwable, forceLog, message)
 
     override fun nonFatal(throwable: Throwable, extras: Map<String, String>, message: () -> String) {
         val reporter = nonFatalReporter

@@ -77,15 +77,15 @@ private class JsLogger(
     private val handle: String,
     private val emit: (String, Map<String, Any?>) -> Unit,
 ) : LokalLogger {
-    override fun d(forceLog: Boolean, message: () -> String) = send(CALL_DEBUG, forceLog, message())
+    override fun d(tag: String?, forceLog: Boolean, message: () -> String) = send(CALL_DEBUG, tag, forceLog, message())
 
-    override fun i(forceLog: Boolean, message: () -> String) = send(CALL_INFO, forceLog, message())
+    override fun i(tag: String?, forceLog: Boolean, message: () -> String) = send(CALL_INFO, tag, forceLog, message())
 
-    override fun w(forceLog: Boolean, message: () -> String) = send(CALL_WARNING, forceLog, message())
+    override fun w(tag: String?, forceLog: Boolean, message: () -> String) = send(CALL_WARNING, tag, forceLog, message())
 
-    override fun e(err: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) = emit(
+    override fun e(throwable: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) = emit(
         CALL_ERROR,
-        mapOf("handle" to handle, "error" to err?.toJsError(), "tag" to tag, "forceLog" to forceLog, "message" to message()),
+        mapOf("handle" to handle, "error" to throwable?.toJsError(), "tag" to tag, "forceLog" to forceLog, "message" to message()),
     )
 
     override fun nonFatal(throwable: Throwable, extras: Map<String, String>, message: () -> String) = emit(
@@ -93,8 +93,8 @@ private class JsLogger(
         mapOf("handle" to handle, "error" to throwable.toJsError(), "extras" to extras, "message" to message()),
     )
 
-    private fun send(event: String, forceLog: Boolean, message: String) =
-        emit(event, mapOf("handle" to handle, "forceLog" to forceLog, "message" to message))
+    private fun send(event: String, tag: String?, forceLog: Boolean, message: String) =
+        emit(event, mapOf("handle" to handle, "tag" to tag, "forceLog" to forceLog, "message" to message))
 }
 
 private fun Throwable.toJsError(): Map<String, String?> = mapOf(

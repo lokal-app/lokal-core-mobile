@@ -13,9 +13,9 @@ class CoreLogProbeModule : Module() {
     override fun definition() = ModuleDefinition {
         Name("CoreLogProbe")
 
-        Function("d") { message: String, forceLog: Boolean -> Log.d(forceLog) { message } }
-        Function("i") { message: String, forceLog: Boolean -> Log.i(forceLog) { message } }
-        Function("w") { message: String, forceLog: Boolean -> Log.w(forceLog) { message } }
+        Function("d") { message: String, forceLog: Boolean -> Log.d(forceLog = forceLog) { message } }
+        Function("i") { message: String, forceLog: Boolean -> Log.i(forceLog = forceLog) { message } }
+        Function("w") { message: String, forceLog: Boolean -> Log.w(forceLog = forceLog) { message } }
 
         Function("e") { message: String, forceLog: Boolean, tag: String?, withError: Boolean ->
             Log.e(if (withError) IllegalStateException("Probe error") else null, tag, forceLog) { message }

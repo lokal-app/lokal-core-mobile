@@ -365,9 +365,11 @@ SDK code imports the same Core object everywhere:
 ```kotlin
 import com.lokalapps.sdk.core.logging.Log
 Log.i { "Connected" }
+Log.w(tag = "audio") { "Route changed twice" }
+Log.e(throwable = failure, tag = "audio") { "Couldn't start the microphone" }
 ```
 
-For something that shouldn't happen, `Log.unexpected(event, keys, cause) { message }` reports a non-fatal to the app's crash reporter: `event` is a stable snake_case name for grouping (it lands in the `event` extra), `keys` the details, and `cause` the exception; without one, an `UnexpectedState` with the message stands in. Expected trouble, such as a network drop, stays an ordinary log line. The compiler attributes it to the SDK like the other calls.
+For something that shouldn't happen, `Log.unexpected(event, keys, throwable) { message }` reports a non-fatal to the app's crash reporter: `event` is a stable snake_case name for grouping (it lands in the `event` extra), `keys` the details, and `throwable` the exception; without one, an `UnexpectedState` with the message stands in. Expected trouble, such as a network drop, stays an ordinary log line. The compiler attributes it to the SDK like the other calls.
 
 The compiler transforms resolved calls to Core's binary entry points with constant identity arguments. Those compiler-only entry points are opt-in protected in Kotlin and hidden from the public Swift/Objective-C API. No stack inspection, reflection or SDK-specific logger facade is used. Attribution refers to the module containing the log statement, not the original initiator of a call chain. Direct function references such as `Log::w` fail compilation while identification is enabled; use a lambda containing a direct Log call instead, so attribution cannot disappear silently. An uninstrumented consumer's own Core Log calls have no SDK prefix.
 

@@ -7,13 +7,13 @@ public final class CoreLogProbeModule: Module {
   public func definition() -> ModuleDefinition {
     Name("CoreLogProbe")
 
-    Function("d") { (message: String, forceLog: Bool) in Log.shared.d(forceLog: forceLog) { message } }
-    Function("i") { (message: String, forceLog: Bool) in Log.shared.i(forceLog: forceLog) { message } }
-    Function("w") { (message: String, forceLog: Bool) in Log.shared.w(forceLog: forceLog) { message } }
+    Function("d") { (message: String, forceLog: Bool) in Log.shared.d(tag: nil, forceLog: forceLog) { message } }
+    Function("i") { (message: String, forceLog: Bool) in Log.shared.i(tag: nil, forceLog: forceLog) { message } }
+    Function("w") { (message: String, forceLog: Bool) in Log.shared.w(tag: nil, forceLog: forceLog) { message } }
 
     Function("e") { (message: String, forceLog: Bool, tag: String?, withError: Bool) in
       let error = withError ? KotlinThrowable(message: "Probe error") : nil
-      Log.shared.e(err: error, tag: tag, forceLog: forceLog) { message }
+      Log.shared.e(throwable: error, tag: tag, forceLog: forceLog) { message }
     }
 
     Function("nonFatal") { (message: String, extras: [String: String]) in
@@ -22,7 +22,7 @@ public final class CoreLogProbeModule: Module {
 
     // Logs from another thread, as SDKs often do.
     Function("iFromBackground") { (message: String) in
-      DispatchQueue.global().async { Log.shared.i(forceLog: false) { message } }
+      DispatchQueue.global().async { Log.shared.i(tag: nil, forceLog: false) { message } }
     }
 
     // A JS object through Core's JSON helpers into a Kotlin JsonObject and back, with Kotlin's JSON text.

@@ -14,12 +14,12 @@ core member LokalCore.permissionState(permission: Permission): Promise<Permissio
 core member LokalCore.requestPermission<P extends Permission>(permission: P, onStep?: (step: PermissionStep<P>) => boolean | Promise<boolean>): Promise<PermissionState>
 core member LokalCore.setAppLinesPrinted(printed: boolean): void
 core member LokalCore.setLogger(logger: LokalLogger | null): void
-core member LokalLogger.addCallDListener(listener: (call: LokalLoggerMessageCall) => void): LokalSubscription
-core member LokalLogger.addCallEListener(listener: (call: LokalLoggerErrorCall) => void): LokalSubscription
-core member LokalLogger.addCallIListener(listener: (call: LokalLoggerMessageCall) => void): LokalSubscription
-core member LokalLogger.addCallNonFatalListener(listener: (call: LokalLoggerNonFatalCall) => void): LokalSubscription
-core member LokalLogger.addCallWListener(listener: (call: LokalLoggerMessageCall) => void): LokalSubscription
 core member LokalLogger.destroy(): void
+core member LokalLogger.onDebug(listener: (call: LokalLoggerMessageCall) => void): LokalSubscription
+core member LokalLogger.onError(listener: (call: LokalLoggerErrorCall) => void): LokalSubscription
+core member LokalLogger.onInfo(listener: (call: LokalLoggerMessageCall) => void): LokalSubscription
+core member LokalLogger.onNonFatal(listener: (call: LokalLoggerNonFatalCall) => void): LokalSubscription
+core member LokalLogger.onWarn(listener: (call: LokalLoggerMessageCall) => void): LokalSubscription
 core static LokalLogger.create(): LokalLogger
 core type AppSettings
 core type FullScreenSetting

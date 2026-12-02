@@ -16,10 +16,10 @@ class VendorSwitchReportTest {
     @BeforeTest fun record() {
         VendorFullScreen.resetReported()
         Log.setLogger(object : LokalLogger {
-            override fun d(forceLog: Boolean, message: () -> String) {}
-            override fun i(forceLog: Boolean, message: () -> String) {}
-            override fun w(forceLog: Boolean, message: () -> String) { events += "warning" }
-            override fun e(err: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) {}
+            override fun d(tag: String?, forceLog: Boolean, message: () -> String) {}
+            override fun i(tag: String?, forceLog: Boolean, message: () -> String) {}
+            override fun w(tag: String?, forceLog: Boolean, message: () -> String) { events += "warning" }
+            override fun e(throwable: Throwable?, tag: String?, forceLog: Boolean, message: () -> String) {}
             override fun nonFatal(throwable: Throwable, extras: Map<String, String>, message: () -> String) {
                 events += extras
                 reportedCause = throwable

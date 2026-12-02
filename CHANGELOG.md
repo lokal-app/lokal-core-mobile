@@ -11,6 +11,8 @@ The first public release will be 1.0.0, on Maven Central under the group `com.lo
 - Logging, settings, permissions, remote images and SDK identity, for Android and iOS.
 - Gradle plugins that build several Kotlin Multiplatform SDKs into one app.
 - The Expo package Lokal SDKs' React Native packages build on.
+- `Log`: every level takes an optional `tag`, and the exception is `throwable` on `e`, `nonFatal` and `unexpected`. A `LokalLogger` gets the tag on `d`, `i` and `w` as it did on `e`.
+- The JS `LokalLogger` listens with `onDebug`, `onInfo`, `onWarn`, `onError` and `onNonFatal`, and each line carries its `tag`.
 - `SdkSettings` is for SDKs only, with typed values (`boolean`, `int`, `long`, `double`), `keys()` and `clear()`. Each SDK's values are in a file of their own, `lokal.settings.<SDK ID>`, on both platforms.
 - `SdkSecrets`, for an SDK's tokens: encrypted with an Android Keystore key, and in the Keychain on iOS. Kept on the device only, never in a backup.
 - Settings saved by a `0.1.0-alpha` version aren't carried over: they were kept under other names, so they start empty once. An app that depends on a saved setting should set it again at launch.
