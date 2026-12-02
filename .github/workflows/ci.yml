@@ -1,11 +1,8 @@
 name: CI
 
-# All of Core's tests with the API check, and the React Native package's tests. They run when a pull request is
-# merged: main's merge queue runs them on main with the change applied, and merges only if they pass. They also run on
-# every push to main, and can be started by hand on any branch to get an answer before merging.
-#
-# A push to a pull request starts this workflow too, but both jobs skip themselves. main's rules require the two jobs,
-# and a skipped job counts as passed, which is what lets a pull request enter the queue.
+# Every pull request and every push to main: all of Core's tests with the API check, and the React Native package's
+# tests. main's merge queue runs them as well, on main with the change applied, and merges only if they pass. It can
+# also be started by hand.
 #
 # Core's job runs on a Mac: the iOS targets, their simulator tests and the iOS half of the API check need Xcode.
 on:
@@ -26,7 +23,6 @@ permissions:
 jobs:
   # main's rules require the kotlin and react-native jobs by these names.
   kotlin:
-    if: github.event_name != 'pull_request'
     runs-on: macos-15
     defaults:
       run:
@@ -49,7 +45,6 @@ jobs:
         run: ./gradlew test checkKotlinAbi
 
   react-native:
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     defaults:
       run:
