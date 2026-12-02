@@ -1,5 +1,6 @@
 package com.lokalapps.sdk.core.settings
 
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
@@ -56,7 +57,12 @@ internal class FileSecretVault(private val directory: () -> File?, private val c
             is CipherResult.Bytes -> VaultResult.Done(result.bytes.decodeToString())
             is CipherResult.Busy -> VaultResult.Busy(result.code)
             is CipherResult.Lost -> {
-                save(file, entries - key)
+                // Lost whether or not its entry could be removed: a failed removal mustn't make the answer "try
+                // again", for a secret no try will read. The entry stays, and the next read removes it.
+                try {
+                    save(file, entries - key)
+                } catch (_: java.io.IOException) {
+                }
                 VaultResult.Lost(result.code)
             }
         }
@@ -149,19 +155,30 @@ internal class FileSecretVault(private val directory: () -> File?, private val c
  * A sealed value is the 12-byte nonce the Keystore picked, then the ciphertext and its tag.
  */
 internal class KeystoreCipher(private val alias: String = "lokal.secrets") : SecretCipher {
-    override fun encrypt(context: ByteArray, plain: ByteArray): CipherResult = try {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        try {
-            cipher.init(Cipher.ENCRYPT_MODE, key() ?: newKey())
-        } catch (e: KeyPermanentlyInvalidatedException) {
-            // The phone threw the key away. What it encrypted is lost, and each read will find that out; start again.
-            keyStore().deleteEntry(alias)
-            cipher.init(Cipher.ENCRYPT_MODE, newKey())
+    override fun encrypt(context: ByteArray, plain: ByteArray): CipherResult {
+        return try {
+            val existing = try {
+                key()
+            } catch (e: UnrecoverableKeyException) {
+                if (mayPass(e)) return CipherResult.Busy(code(e))
+                // The key is there and can't be used, now or later: reads already answer that its secrets are lost.
+                // Without a new key no secret could be saved again either, so start again.
+                keyStore().deleteEntry(alias)
+                null
+            }
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            try {
+                cipher.init(Cipher.ENCRYPT_MODE, existing ?: newKey())
+            } catch (e: KeyPermanentlyInvalidatedException) {
+                // The phone threw the key away. What it encrypted is lost, and each read will find that out; start again.
+                keyStore().deleteEntry(alias)
+                cipher.init(Cipher.ENCRYPT_MODE, newKey())
+            }
+            cipher.updateAAD(context)
+            CipherResult.Bytes(cipher.iv + cipher.doFinal(plain))
+        } catch (e: Exception) {
+            CipherResult.Busy(code(e))
         }
-        cipher.updateAAD(context)
-        CipherResult.Bytes(cipher.iv + cipher.doFinal(plain))
-    } catch (e: Exception) {
-        CipherResult.Busy(code(e))
     }
 
     override fun decrypt(context: ByteArray, sealed: ByteArray): CipherResult {
@@ -177,7 +194,7 @@ internal class KeystoreCipher(private val alias: String = "lokal.secrets") : Sec
         } catch (e: KeyPermanentlyInvalidatedException) {
             CipherResult.Lost("key_invalidated")
         } catch (e: UnrecoverableKeyException) {
-            CipherResult.Lost("key_unrecoverable")
+            if (mayPass(e)) CipherResult.Busy(code(e)) else CipherResult.Lost("key_unrecoverable")
         } catch (e: Exception) {
             CipherResult.Busy(code(e))
         }
@@ -194,6 +211,16 @@ internal class KeystoreCipher(private val alias: String = "lokal.secrets") : Sec
             .setKeySize(256)
             .build()
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply { init(spec) }.generateKey()
+    }
+
+    /**
+     * Whether a key that couldn't be loaded may load on a later try. Android says so from 13 on, in the Keystore's own
+     * error under [e]. Before that it doesn't say, and the key counts as gone for good: waiting for a key that never
+     * comes back would leave the SDK unable to save anything, where a lost secret only costs signing in again.
+     */
+    private fun mayPass(e: UnrecoverableKeyException): Boolean {
+        val cause = e.cause
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && cause is android.security.KeyStoreException && cause.isTransientFailure
     }
 
     /** The error as the non-fatal's `error`: the exception's class, and its cause's, where the Keystore's own code is. */

@@ -118,6 +118,21 @@ class FileSecretVaultTest {
         assertIs<VaultResult.Done<Unit>>(vault.clear(calling))
     }
 
+    /** A lost secret is lost also when its entry can't be removed: "try again" would be the wrong answer for it. */
+    @Test fun aLostSecretIsLostAlsoWhenItsEntryCannotBeRemoved() {
+        write(calling, "token", "value")
+        write(calling, "other", "value")
+        cipher.key = cipher.newKey()
+        // A directory where the file's replacement is written first, so the file can't be saved.
+        val blocker = File(directory, "lokal.secrets.$calling.new").apply { mkdirs() }
+        assertEquals("bad_tag", assertIs<VaultResult.Lost>(vault.read(calling, "token")).code)
+        assertEquals(setOf("token", "other"), keys(calling))
+        // The next read removes it.
+        blocker.deleteRecursively()
+        assertIs<VaultResult.Lost>(vault.read(calling, "token"))
+        assertEquals(setOf("other"), keys(calling))
+    }
+
     /** A value is tied to its store and key: copied under another key or into another store's file, it doesn't decrypt. */
     @Test fun aSecretMovedToAnotherKeyOrStoreDoesNotDecrypt() {
         write(calling, "token", "value")
