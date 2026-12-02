@@ -1,7 +1,7 @@
 name: CI
 
 # Every pull request and every push to main: all of Core's tests with the API check, and the React Native package's
-# tests.
+# tests. It can also be started by hand.
 #
 # Core's job runs on a Mac: the iOS targets, their simulator tests and the iOS half of the API check need Xcode.
 on:
@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
