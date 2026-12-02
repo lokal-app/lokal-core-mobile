@@ -9,6 +9,10 @@ plugins {
 
 kotlin {
     jvmToolchain(17)
+    // SDKs' own Gradle plugins are compiled against this module, so its public API is kept in api/ and checked by
+    // `check`, as the runtime modules' is. After a deliberate change, run updateKotlinAbi and review the diff.
+    @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class)
+    abiValidation {}
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_11)
         languageVersion.set(KotlinVersion.KOTLIN_2_1)

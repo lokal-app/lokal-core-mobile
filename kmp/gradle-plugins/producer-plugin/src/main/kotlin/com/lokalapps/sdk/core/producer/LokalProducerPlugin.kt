@@ -24,6 +24,12 @@ internal object CoreBuildVersions {
     val kotlin: String = values.getProperty("kotlinVersion")
 }
 
+/** A module's `lokalSdk { }` block in its build script. SDKs' build scripts write it, so it stays. */
+internal const val SDK_BLOCK = "lokalSdk"
+
+/** The Gradle property an SDK sets, in its gradle.properties, to choose its nickname. SDKs write it, so it stays. */
+internal const val NICKNAME_PROPERTY = "sdkNickname"
+
 /** Applied once to the SDK root; every KMP runtime module, including future ones, inherits it. */
 class LokalProducerPlugin : Plugin<Project> {
     override fun apply(target: Project) {
@@ -203,9 +209,9 @@ class LokalLoggingPlugin : KotlinCompilerPluginSupportPlugin {
             extension.identifierEnabled.convention(rootExtension?.identifierEnabled ?: target.providers.provider { true })
         }
         val group = target.providers.provider { target.group.toString() }
-        val customNickname = target.providers.gradleProperty("sdkNickname")
+        val customNickname = target.providers.gradleProperty(NICKNAME_PROPERTY)
         val identity = group.map { resolveSdkIdentity(it, customNickname.orNull, target.path) }
-        val sdk = target.extensions.create("lokalSdk", LokalSdkExtension::class.java)
+        val sdk = target.extensions.create(SDK_BLOCK, LokalSdkExtension::class.java)
         target.registerAndroidAbiTasks(kotlinVersion)
         val generate = target.tasks.register("generateLokalSdkInfo", GenerateSdkInfo::class.java) {
             it.sdkId.set(identity.map { identity -> identity.id })
@@ -257,7 +263,7 @@ class LokalLoggingPlugin : KotlinCompilerPluginSupportPlugin {
         val project = kotlinCompilation.target.project
         val extension = project.extensions.getByType(LokalLoggingExtension::class.java)
         return project.providers.provider {
-            val identity = resolveSdkIdentity(project.group.toString(), project.providers.gradleProperty("sdkNickname").orNull, project.path)
+            val identity = resolveSdkIdentity(project.group.toString(), project.providers.gradleProperty(NICKNAME_PROPERTY).orNull, project.path)
             listOf(SubpluginOption("sdkId", identity.id), SubpluginOption("nickname", identity.nickname),
                 SubpluginOption("module", project.path), SubpluginOption("identifierEnabled", extension.identifierEnabled.get().toString()))
         }

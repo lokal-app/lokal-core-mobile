@@ -1,0 +1,34 @@
+public final class com/lokalapps/sdk/core/buildtools/AndroidHostRegistration {
+	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/util/List;)Lcom/lokalapps/sdk/core/buildtools/AndroidHostRegistration;
+	public static synthetic fun copy$default (Lcom/lokalapps/sdk/core/buildtools/AndroidHostRegistration;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/lokalapps/sdk/core/buildtools/AndroidHostRegistration;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getContributors ()Ljava/util/List;
+	public final fun getGroup ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/lokalapps/sdk/core/buildtools/LokalSdkHostAndroidAdapter {
+	public abstract fun attach (Lorg/gradle/api/Project;Lcom/lokalapps/sdk/core/buildtools/LokalSdkHostAndroidExtension;)V
+}
+
+public class com/lokalapps/sdk/core/buildtools/LokalSdkHostAndroidExtension {
+	public fun <init> ()V
+	public final fun register (Ljava/lang/String;Ljava/util/List;)V
+	public final fun registrations ()Ljava/util/List;
+}
+
+public abstract interface class com/lokalapps/sdk/core/buildtools/SdkHostAndroidContributor {
+	public abstract fun contribute (Lorg/gradle/api/Project;)V
+	public abstract fun getModule ()Ljava/lang/String;
+}
+
+public final class com/lokalapps/sdk/core/buildtools/TransitiveDependenciesKt {
+	public static final field SDK_PROJECTS_PROPERTY Ljava/lang/String;
+	public static final fun sdkModulesInProjects (Lorg/gradle/api/Project;Ljava/lang/String;Ljava/util/Set;Ljava/util/Collection;)Ljava/util/Set;
+	public static final fun transitiveSdkModules (Lorg/gradle/api/Project;Ljava/lang/String;Ljava/util/Set;)Ljava/util/Set;
+}
+

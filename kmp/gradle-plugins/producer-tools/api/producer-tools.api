@@ -1,0 +1,15 @@
+public abstract class com/lokalapps/sdk/core/buildtools/producer/FetchXcFramework : org/gradle/api/DefaultTask {
+	public fun <init> ()V
+	public final fun fetch ()V
+	public abstract fun getChecksum ()Lorg/gradle/api/provider/Property;
+	public abstract fun getConnectTimeoutMillis ()Lorg/gradle/api/provider/Property;
+	public abstract fun getDownloadTimeoutMillis ()Lorg/gradle/api/provider/Property;
+	public abstract fun getDownloadUrl ()Lorg/gradle/api/provider/Property;
+	public abstract fun getFrameworkName ()Lorg/gradle/api/provider/Property;
+	public abstract fun getMaxDownloadAttempts ()Lorg/gradle/api/provider/Property;
+	public abstract fun getOutputDirectory ()Lorg/gradle/api/file/DirectoryProperty;
+	public abstract fun getReadTimeoutMillis ()Lorg/gradle/api/provider/Property;
+	public abstract fun getRetryDelayMillis ()Lorg/gradle/api/provider/Property;
+	public abstract fun getVendorVersion ()Lorg/gradle/api/provider/Property;
+}
+
