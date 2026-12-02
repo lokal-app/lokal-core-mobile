@@ -1,6 +1,7 @@
 package com.lokalapps.sdk.core.settings
 
 import kotlin.test.*
+import platform.Foundation.NSUserDefaults
 
 @OptIn(CompilerSettingsApi::class)
 class SdkSettingsTest {
@@ -29,6 +30,20 @@ class SdkSettingsTest {
         assertEquals("second-value", SdkSettings.stringFromSdk(payment, "test-key"))
         // Code the producer plugin doesn't build has a store of its own.
         assertNull(SdkSettings.string("test-key"))
+    }
+
+    /**
+     * Where values are kept on the device. An app update that changed these keys would lose what its users saved, so
+     * a failure here isn't fixed by updating the expected text.
+     */
+    @Test fun valuesAreSavedUnderTheirPublishedKeys() {
+        val defaults = NSUserDefaults.standardUserDefaults
+        SdkSettings.setStringFromSdk(calling, "test-key", "sdk-value")
+        SdkSettings.setString("test-key", "app-value")
+        val sdkKey = "com.lokalapps.sdk.core.settings:27:com.example.callingsdk.test:8:test-key"
+        val appKey = "com.lokalapps.sdk.core.settings:31:com.lokalapps.sdk.core.settings:8:test-key"
+        assertEquals("sdk-value", defaults.stringForKey(sdkKey))
+        assertEquals("app-value", defaults.stringForKey(appKey))
     }
 
     @Test fun aStoreNeedsAName() {

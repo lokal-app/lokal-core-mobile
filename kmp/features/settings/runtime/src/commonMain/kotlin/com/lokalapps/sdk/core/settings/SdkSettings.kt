@@ -12,14 +12,11 @@ package com.lokalapps.sdk.core.settings
  */
 @OptIn(CompilerSettingsApi::class)
 object SdkSettings {
-    /** The store for code the producer plugin doesn't build. */
-    private const val UNNAMED = "com.lokalapps.sdk.core.settings"
-
     /** The value saved under [key], or null. */
-    fun string(key: String): String? = stringFromSdk(UNNAMED, key)
+    fun string(key: String): String? = stringFromSdk(UNNAMED_STORE, key)
 
     /** Saves [value] under [key]; null removes it. */
-    fun setString(key: String, value: String?) = setStringFromSdk(UNNAMED, key, value)
+    fun setString(key: String, value: String?) = setStringFromSdk(UNNAMED_STORE, key, value)
 
     /** The store called [name], such as an SDK's ID. */
     fun named(name: String): SdkSettingsStore = SdkSettingsStore(name)
@@ -30,6 +27,12 @@ object SdkSettings {
     @CompilerSettingsApi
     fun setStringFromSdk(sdkId: String, key: String, value: String?) = SdkSettingsStore(sdkId).setString(key, value)
 }
+
+/**
+ * The store for code the producer plugin doesn't build, such as the app's own. On Android it's the name of that
+ * store's SharedPreferences file. Never change it: values saved under the old name would be lost.
+ */
+internal const val UNNAMED_STORE = "com.lokalapps.sdk.core.settings"
 
 /** One SDK's saved values. */
 class SdkSettingsStore internal constructor(val name: String) {

@@ -23,6 +23,14 @@ class SdkSettingsIsolationTest {
         "$prefix.generated.provider" to "preference",
     )
 
+    /**
+     * The app's own store, and on Android the name of its SharedPreferences file. An app update that changed it would
+     * lose what its users saved, so a failure here isn't fixed by updating the expected text.
+     */
+    @Test fun theAppsOwnStoreKeepsItsPublishedName() {
+        assertEquals("com.lokalapps.sdk.core.settings", UNNAMED_STORE)
+    }
+
     @BeforeTest @AfterTest fun clearFixtureKeys() {
         pairs.forEach { (store, key) -> SdkSettings.named(store).setString(key, null) }
     }
