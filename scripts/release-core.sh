@@ -7,16 +7,22 @@
 #    the last release, unless <version> starts a new line (scripts/check-api-since-release.sh).
 # 2. Sets <version> everywhere Core keeps it (scripts/set-version.sh).
 # 3. Runs Core's checks: Gradle tests and ABI, then the React Native package's tests.
-# 4. Commits "Release Core <version>", tags core-v<version>, and pushes the branch and the tag.
+# 4. Commits "Release Core <version>" on the branch release/core-v<version>, opens a pull request for it and puts it in
+#    main's merge queue, as any change to main goes. Waits for it to merge, then tags the merged commit
+#    core-v<version> and pushes the tag.
 # 5. Waits for .github/workflows/publish-core.yml, which the tag starts: it builds and signs the release with this
 #    repository's secrets and attaches it to a release on GitHub.
 # 6. Starts the Maven repository's own "Add a release" workflow, which checks the release and publishes it, and waits
 #    until Core <version> can be downloaded.
 #
-# Needs gh 2.87.0 or later, signed in with write access to both repositories. No other credentials are needed here. A published
+# Run it on main, up to date with GitHub and with nothing uncommitted. Needs gh 2.87.0 or later, signed in with write
+# access to both repositories and allowed to push release tags. No other credentials are needed here. A published
 # version can't be changed or removed, so never reuse one.
 #
 # --dry-run stops before step 4: nothing is committed, tagged or pushed. A version it set is left in the working tree.
+#
+# Run again after it stopped in step 4, it goes on from where the release is: a pull request that's open is waited
+# for, and one that's merged is tagged. Nothing is done twice.
 #
 # Steps 5 and 6 can be run again by hand if one fails: re-run the failed workflow on GitHub, and for step 6
 #   gh workflow run add-release.yml --repo <the Maven repository's> -f repository=<this one> -f tag=core-v<version>
@@ -44,6 +50,7 @@ done
 [ -n "$version" ] || fail "usage: scripts/release-core.sh <version> [--dry-run]"
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || fail "\"$version\" is not a version like 1.2.3 or 1.2.3-rc.1"
 tag="core-v$version"
+release_branch="release/$tag"
 core_pom="$(core_pom_url "$version")"
 
 step "Checking Core $version"
@@ -51,6 +58,11 @@ cd "$repo_dir"
 branch="$(git symbolic-ref --short HEAD)" || fail "check out a branch first"
 if ! $dry_run; then
     [ -z "$(git status --porcelain)" ] || fail "commit or stash your changes first; the release must match a commit"
+    # A release is main as GitHub has it, and nothing else: its one commit is the version.
+    [ "$branch" = main ] || fail "check out main first; this is $branch"
+    git fetch --quiet origin main
+    git merge-base --is-ancestor HEAD origin/main || fail "main here has commits GitHub's main doesn't; they go through a pull request first"
+    git merge --quiet --ff-only origin/main
     # Step 6 follows the run it starts by the address gh prints for it, which gh does from 2.87.0. Checked here,
     # before anything is pushed: found out later, the release would be half done.
     gh_version="$(gh --version | sed -n '1s/^gh version \([0-9.]*\).*/\1/p')"
@@ -64,39 +76,132 @@ case $status in
     200) fail "Core $version is already published at $MAVEN_REPOSITORY. Versions can't be reused." ;;
     *) fail "can't read $MAVEN_REPOSITORY (HTTP $status for $core_pom)" ;;
 esac
-if git rev-parse -q --verify "refs/tags/$tag" > /dev/null && [ "$(git rev-list -n1 "$tag")" != "$(git rev-parse HEAD)" ]; then
-    fail "tag $tag already exists on another commit"
+
+# The release's pull request, as "<number> <OPEN|MERGED|CLOSED> <merged commit, or -> <queued|->", or nothing when there
+# is none. A closed one that didn't merge is passed over: the release can be started again.
+release_pull_request() {
+    # shellcheck disable=SC2016  # $owner, $name and $head are GraphQL's variables, not the shell's.
+    gh api graphql -F owner='{owner}' -F name='{repo}' -f head="$release_branch" -f query='
+        query($owner: String!, $name: String!, $head: String!) {
+            repository(owner: $owner, name: $name) {
+                pullRequests(headRefName: $head, baseRefName: "main", first: 20, orderBy: { field: CREATED_AT, direction: DESC }) {
+                    nodes { number state mergeCommit { oid } mergeQueueEntry { id } }
+                }
+            }
+        }' --jq '[.data.repository.pullRequests.nodes[] | select(.state != "CLOSED")] | first | select(.)
+            | "\(.number) \(.state) \(.mergeCommit.oid // "-") \(if .mergeQueueEntry then "queued" else "-" end)"'
+}
+
+# Puts the pull request in main's merge queue. `gh pr merge` can't: with a queue it asks for auto-merge, which is off.
+enqueue() {
+    local id
+    id="$(gh pr view "$1" --json id --jq .id)"
+    # shellcheck disable=SC2016  # $id is GraphQL's variable.
+    gh api graphql --silent -f id="$id" \
+        -f query='mutation($id: ID!) { enqueuePullRequest(input: { pullRequestId: $id }) { mergeQueueEntry { id } } }'
+}
+
+release_commit=''
+if ! $dry_run; then
+    found="$(release_pull_request)" || fail "can't read this repository's pull requests; is gh signed in?"
+    read -r pull_request state merged queued <<< "$found"
+    if [ "${state:-}" = MERGED ]; then
+        [ "$merged" != - ] || fail "pull request #$pull_request has just merged, and GitHub doesn't name its commit yet. Run this again."
+        release_commit="$merged"
+        echo "Pull request #$pull_request already merged the release, as $release_commit."
+    elif [ "${state:-}" = OPEN ]; then
+        echo "Pull request #$pull_request for the release is open."
+    fi
+fi
+if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+    [ -n "$release_commit" ] && [ "$(git rev-list -n1 "$tag")" = "$release_commit" ] || fail "tag $tag already exists, and not on this release's merged commit"
 fi
 
-step "Comparing Core's API with the last release"
-"$repo_dir/scripts/check-api-since-release.sh" "$version" || fail "Core's API lost lines since the last release; see above"
+if [ -z "${pull_request:-}" ]; then
+    step "Comparing Core's API with the last release"
+    "$repo_dir/scripts/check-api-since-release.sh" "$version" || fail "Core's API lost lines since the last release; see above"
 
-step "Setting the version to $version"
-"$repo_dir/scripts/set-version.sh" "$version"
-git status --short
+    step "Setting the version to $version"
+    "$repo_dir/scripts/set-version.sh" "$version"
+    git status --short
 
-step "Running Core's checks"
-(cd "$repo_dir/kmp" && ./gradlew test checkKotlinAbi --console=plain -q)
-(cd "$repo_dir/react-native" && npm --workspace @lokal-app/react-native-core test > /dev/null) || fail "the React Native package's tests failed; run them in react-native/ to see why"
-echo "Gradle tests, ABI check and package tests passed."
+    step "Running Core's checks"
+    (cd "$repo_dir/kmp" && ./gradlew test checkKotlinAbi --console=plain -q)
+    (cd "$repo_dir/react-native" && npm --workspace @lokal-app/react-native-core test > /dev/null) || fail "the React Native package's tests failed; run them in react-native/ to see why"
+    echo "Gradle tests, ABI check and package tests passed."
 
-if $dry_run; then
-    echo
-    echo "Dry run done: nothing was committed, tagged or pushed."
-    exit 0
-fi
+    if $dry_run; then
+        echo
+        echo "Dry run done: nothing was committed, tagged or pushed."
+        exit 0
+    fi
 
-step "Committing and tagging $tag"
-if [ -n "$(git status --porcelain)" ]; then
+    step "Opening the release's pull request"
+    [ -n "$(git status --porcelain)" ] || fail "main already has version $version, with no release of it. Pick the next version."
+    # A branch of this name is left from a release that stopped before its pull request opened, since no pull request
+    # that's open or merged has it. It's made again, here and on GitHub.
+    git checkout --quiet -B "$release_branch"
     git add -A
-    git commit -q -m "Release Core $version"
+    git commit --quiet -m "Release Core $version"
+    git push --quiet origin --delete "$release_branch" 2> /dev/null || true
+    git push --quiet origin "$release_branch"
+    git checkout --quiet main
+    gh pr create --base main --head "$release_branch" --title "Release Core $version" \
+        --body "Sets the version to $version. Made by \`scripts/release-core.sh\`, which tags the merged commit \`$tag\`; the tag starts the release." > /dev/null
+    found="$(release_pull_request)" || found=''
+    read -r pull_request state merged queued <<< "$found"
+    [ -n "${pull_request:-}" ] || fail "opened the release's pull request, but can't find it. Look at the repository's pull requests, then run this again."
+    echo "Pull request #$pull_request."
 fi
-git rev-parse -q --verify "refs/tags/$tag" > /dev/null || git tag "$tag"
-git log --oneline -1
 
-step "Pushing $branch and $tag"
-git push origin "$branch"
+# The queue runs the checks main requires on the release as it will merge, and merges it. A pull request the queue
+# drops, because a check failed, is open and not queued.
+if [ -z "$release_commit" ]; then
+    step "Waiting for pull request #$pull_request to merge through main's queue"
+    was_queued=false
+    [ "$queued" != queued ] || was_queued=true
+    tries=0
+    while :; do
+        # A pull request just opened can't be queued until GitHub has looked at it, so this is tried for a while.
+        if ! $was_queued; then
+            if refusal="$(enqueue "$pull_request" 2>&1)"; then
+                was_queued=true
+            elif [ $tries -ge 15 ]; then
+                fail "can't put pull request #$pull_request in the merge queue: $refusal. Queue it on GitHub, then run this again."
+            fi
+        fi
+        sleep 20
+        tries=$((tries + 1))
+        [ $tries -lt 270 ] || fail "pull request #$pull_request hasn't merged after 90 minutes. Look at it on GitHub, then run this again."
+        # A read that fails is tried again: GitHub not answering once isn't the release failing.
+        found="$(release_pull_request 2> /dev/null)" || continue
+        read -r _ state merged queued <<< "$found"
+        case "${state:-}" in
+            MERGED)
+                # The merged commit is named a moment after the pull request shows as merged.
+                [ "$merged" = - ] || { release_commit="$merged"; break; }
+                ;;
+            OPEN)
+                if $was_queued && [ "$queued" != queued ]; then
+                    fail "pull request #$pull_request left the merge queue without merging: a check failed. Look at it on GitHub, fix the cause, and run this again; it's queued again."
+                fi
+                ;;
+            *) fail "pull request #$pull_request was closed without merging. Run this again to start the release over." ;;
+        esac
+    done
+    echo "Merged as $release_commit."
+fi
+
+step "Tagging $release_commit as $tag"
+git fetch --quiet origin main
+git merge --quiet --ff-only origin/main
+git cat-file -e "$release_commit^{commit}" 2> /dev/null || fail "the merged commit $release_commit isn't on main here"
+# The tag has to be the version it names: publish-core.yml checks the same, and stops if it isn't.
+grep -qx "coreSdkVersion=$version" <(git show "$release_commit:kmp/gradle.properties") || fail "$release_commit doesn't set the version to $version"
+git rev-parse -q --verify "refs/tags/$tag" > /dev/null || git tag "$tag" "$release_commit"
 git push origin "$tag"
+git branch --quiet -D "$release_branch" 2> /dev/null || true
+git push --quiet origin --delete "$release_branch" 2> /dev/null || true
 
 this_repository="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 
@@ -104,7 +209,7 @@ this_repository="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 # appear.
 tag_run() {
     local id='' tries=0 commit
-    commit="$(git rev-parse HEAD)"
+    commit="$release_commit"
     while [ -z "$id" ] && [ $tries -lt 30 ]; do
         id="$(gh run list --repo "$this_repository" --workflow publish-core.yml --event push --branch "$tag" --limit 5 \
             --json databaseId,headSha --jq "[.[] | select(.headSha == \"$commit\")] | first | .databaseId // empty")"
