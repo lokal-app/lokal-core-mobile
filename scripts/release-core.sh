@@ -100,6 +100,19 @@ release_pull_request() {
             | "\(.number) \(.state) \(.mergeCommit.oid // "-") \(if .mergeQueueEntry then "queued" else "-" end) \(.headRefOid) \(if .author.login == $me then "mine" else "other" end)"'
 }
 
+# One pull request, by its number, as "<OPEN|MERGED|CLOSED> <merged commit, or -> <queued|-> <its branch's commit>".
+# Once the release's pull request is known, it's followed by number: another from a branch of the same name isn't it.
+pull_request_now() {
+    # shellcheck disable=SC2016  # $owner, $name and $number are GraphQL's variables.
+    gh api graphql -F owner='{owner}' -F name='{repo}' -F number="$1" -f query='
+        query($owner: String!, $name: String!, $number: Int!) {
+            repository(owner: $owner, name: $name) {
+                pullRequest(number: $number) { state headRefOid mergeCommit { oid } mergeQueueEntry { id } }
+            }
+        }' --jq '.data.repository.pullRequest
+            | "\(.state) \(.mergeCommit.oid // "-") \(if .mergeQueueEntry then "queued" else "-" end) \(.headRefOid)"'
+}
+
 # Stops unless the pull request is the one this script made here: opened by whoever runs this, and its branch at the
 # commit the release branch has here. What merges is then the version and nothing else.
 check_its_ours() {
@@ -206,7 +219,6 @@ if [ -z "$release_commit" ]; then
     [ "$queued" != queued ] || was_queued=true
     tries=0
     unqueued=0
-    missing=0
     refusal=''
     while :; do
         # A pull request just opened can't be queued until GitHub has looked at it, so this is tried until it's taken.
@@ -225,16 +237,17 @@ if [ -z "$release_commit" ]; then
             $was_queued || fail "pull request #$pull_request couldn't be put in the merge queue in 90 minutes: $refusal. Look at it on GitHub, then run this again."
             fail "pull request #$pull_request hasn't merged after 90 minutes. Look at it on GitHub, then run this again."
         fi
-        # A read that fails is tried again: GitHub not answering once isn't the release failing.
-        found="$(release_pull_request 2> /dev/null)" || continue
-        read -r _ state merged queued now_head _ <<< "$found"
+        # A read that fails, or says nothing, is tried again: GitHub not answering once isn't the release failing.
+        found="$(pull_request_now "$pull_request" 2> /dev/null)" || continue
+        read -r state merged queued now_head <<< "$found"
         case "${state:-}" in
             MERGED)
+                # Merged with more commits than this script made is as bad as waiting with them, and past stopping.
+                [ "$now_head" = "$head" ] || fail "pull request #$pull_request merged with more commits on its branch ($now_head). $version is on main but isn't tagged or released. Look at what merged, then release the next version."
                 # The merged commit is named a moment after the pull request shows as merged.
                 [ "$merged" = - ] || { release_commit="$merged"; break; }
                 ;;
             OPEN)
-                missing=0
                 [ "$now_head" = "$head" ] || fail "pull request #$pull_request's branch got more commits ($now_head). Look at it on GitHub; close it to start the release over."
                 # Out of the queue on two reads running, not one: the entry can be gone a moment before the merge shows.
                 if $was_queued && [ "$queued" != queued ]; then
@@ -244,11 +257,8 @@ if [ -z "$release_commit" ]; then
                     unqueued=0
                 fi
                 ;;
-            *)
-                # Neither open nor merged: closed. On three reads running, since one empty answer isn't that.
-                missing=$((missing + 1))
-                [ $missing -lt 3 ] || fail "pull request #$pull_request was closed without merging. Run this again to start the release over."
-                ;;
+            CLOSED) fail "pull request #$pull_request was closed without merging. Run this again to start the release over." ;;
+            *) ;;
         esac
     done
     echo "Merged as $release_commit."
