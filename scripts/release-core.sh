@@ -13,7 +13,7 @@
 # 6. Starts the Maven repository's own "Add a release" workflow, which checks the release and publishes it, and waits
 #    until Core <version> can be downloaded.
 #
-# Needs gh, signed in with write access to both repositories. No other credentials are needed here. A published
+# Needs gh 2.87.0 or later, signed in with write access to both repositories. No other credentials are needed here. A published
 # version can't be changed or removed, so never reuse one.
 #
 # --dry-run stops before step 4: nothing is committed, tagged or pushed. A version it set is left in the working tree.
@@ -26,6 +26,8 @@ set -euo pipefail
 
 repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
 . "$repo_dir/scripts/lokal-maven.sh"
+
+MIN_GH_VERSION='2.87.0'
 
 fail() { echo "release: $*" >&2; exit 1; }
 step() { echo; echo "== $*"; }
@@ -49,6 +51,11 @@ cd "$repo_dir"
 branch="$(git symbolic-ref --short HEAD)" || fail "check out a branch first"
 if ! $dry_run; then
     [ -z "$(git status --porcelain)" ] || fail "commit or stash your changes first; the release must match a commit"
+    # Step 6 follows the run it starts by the address gh prints for it, which gh does from 2.87.0. Checked here,
+    # before anything is pushed: found out later, the release would be half done.
+    gh_version="$(gh --version | sed -n '1s/^gh version \([0-9.]*\).*/\1/p')"
+    [ "$(printf '%s\n' "$MIN_GH_VERSION" "$gh_version" | sort -V | head -1)" = "$MIN_GH_VERSION" ] \
+        || fail "gh $MIN_GH_VERSION or later is needed; this is gh ${gh_version:-of an unknown version}. Update it: brew upgrade gh"
 fi
 # 200: published. 404: not published. Anything else: the repository can't be read, so nothing is known.
 status="$(curl --silent --head --location --output /dev/null --write-out '%{http_code}' "$core_pom" || true)"
