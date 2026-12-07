@@ -196,20 +196,33 @@ if [ -z "${pull_request:-}" ]; then
 
     step "Opening the release's pull request"
     [ -n "$(git status --porcelain)" ] || fail "main already has version $version, with no release of it. Pick the next version."
-    # A branch of this name is left from a release that stopped before its pull request opened, since no pull request
-    # that's open or merged has it. It's made again, here and on GitHub.
-    # Back on main before anything goes to GitHub: if a step after this fails, this can be run again as it is.
-    git checkout --quiet -B "$release_branch"
-    git add -A
-    if ! git commit --quiet -m "Release Core $version"; then
-        git reset --quiet
+    # A branch of this name, here or on GitHub, is this script's to use only at the commit an earlier run wrote down.
+    made="$(made_commit)"
+    here="$(git rev-parse -q --verify "refs/heads/$release_branch" || true)"
+    there="$(git ls-remote origin "refs/heads/$release_branch" | cut -f1)"
+    [ -z "$here" ] || [ "$here" = "$made" ] || fail "the branch $release_branch here isn't one this script made. Rename or delete it, then run this again."
+    [ -z "$there" ] || [ "$there" = "$made" ] || fail "GitHub has a branch $release_branch that this script didn't make. Look at it there and delete it, then run this again."
+    if [ -n "$there" ] && [ "$(git rev-parse "$made^")" = "$(git rev-parse HEAD)" ] && git diff --quiet "$made"; then
+        # An earlier run stopped between pushing the release's commit and opening its pull request, and main is as
+        # it was: that commit is this release, to the letter. It's used as it is.
+        git checkout --quiet -- .
+    else
+        [ -z "$there" ] || fail "GitHub has $release_branch from an earlier run, made before main changed. Delete it there (git push origin --delete $release_branch), then run this again."
+        # Back on main before anything goes to GitHub: if a step after this fails, this can be run again as it is.
+        git checkout --quiet -B "$release_branch"
+        git add -A
+        if ! git commit --quiet -m "Release Core $version"; then
+            git reset --quiet
+            git checkout --quiet main
+            # The branch just made, or moved here from the commit on record, has nothing of the release on it.
+            git branch --quiet -D "$release_branch"
+            git config --local --unset "lokal-release.$tag.commit" 2> /dev/null || true
+            fail "couldn't commit the release; see above. The version is set in the working tree, as after a dry run."
+        fi
         git checkout --quiet main
-        fail "couldn't commit the release; see above. The version is set in the working tree, as after a dry run."
+        git config --local "lokal-release.$tag.commit" "$(git rev-parse "refs/heads/$release_branch")"
+        git push --quiet origin "$release_branch"
     fi
-    git checkout --quiet main
-    git config --local "lokal-release.$tag.commit" "$(git rev-parse "refs/heads/$release_branch")"
-    git push --quiet origin --delete "$release_branch" 2> /dev/null || true
-    git push --quiet origin "$release_branch"
     gh pr create --base main --head "$release_branch" --title "Release Core $version" \
         --body "Sets the version to $version. Made by \`scripts/release-core.sh\`, which tags the merged commit \`$tag\`; the tag starts the release." > /dev/null
     # GitHub lists a pull request a moment after it's opened.
@@ -277,7 +290,11 @@ if [ -z "$release_commit" ]; then
             OPEN)
                 [ "$now_head" = "$head" ] || fail "pull request #$pull_request's branch got more commits ($now_head). Look at it on GitHub; close it to start the release over."
                 # Out of the queue on two reads running, not one: the entry can be gone a moment before the merge shows.
-                if $was_queued && [ "$queued" != queued ]; then
+                if [ "$queued" = queued ]; then
+                    # Also when the answer to queueing it was lost: it's in the queue, at this commit.
+                    was_queued=true
+                    unqueued=0
+                elif $was_queued; then
                     unqueued=$((unqueued + 1))
                     [ $unqueued -lt 2 ] || fail "pull request #$pull_request left the merge queue without merging: a check failed, or it was taken out. Look at it on GitHub, fix the cause, and run this again; it's queued again."
                 else
@@ -313,8 +330,15 @@ trap - EXIT
 $api_grew || fail "main lost API before the release merged; see above. $version is on main but isn't tagged or released. Bring the API back through a pull request, then release the next version."
 git rev-parse -q --verify "refs/tags/$tag" > /dev/null || git tag "$tag" "$release_commit"
 git push origin "$tag"
-git branch --quiet -D "$release_branch" 2> /dev/null || true
-git push --quiet origin --delete "$release_branch" 2> /dev/null || true
+# The release branch has done its work. It's removed only where it's still what this release made: here at the commit
+# written down, on GitHub at the commit that merged. One that has moved is someone's, and is left.
+made="$(made_commit)"
+if [ -n "$made" ] && [ "$(git rev-parse -q --verify "refs/heads/$release_branch" || true)" = "$made" ]; then
+    git branch --quiet -D "$release_branch"
+fi
+if [ "$(git ls-remote origin "refs/heads/$release_branch" 2> /dev/null | cut -f1)" = "$head" ]; then
+    git push --quiet origin --delete "$release_branch" 2> /dev/null || true
+fi
 git config --local --unset "lokal-release.$tag.commit" 2> /dev/null || true
 
 this_repository="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
