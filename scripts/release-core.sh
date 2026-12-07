@@ -25,8 +25,9 @@
 # that's open is waited for, and one that's merged is tagged. Nothing is done twice. Stopped before that, by a failed
 # check, it leaves the version it set in the working tree, as a dry run does.
 #
-# The pull request it follows is the one it made: opened by whoever runs this, from the commit on the release branch
-# here. Another's, or one whose branch got more commits, is refused, so nothing else rides into the release.
+# The pull request it follows is the one it made: opened by whoever runs this, at the commit it made, which it writes
+# down in this clone's git config. Another's, or one whose branch got more commits, is refused, so nothing else rides
+# into the release. So a release is finished from the clone that started it.
 #
 # Steps 5 and 6 can be run again by hand if one fails: re-run the failed workflow on GitHub, and for step 6
 #   gh workflow run add-release.yml --repo <the Maven repository's> -f repository=<this one> -f tag=core-v<version>
@@ -81,13 +82,20 @@ case $status in
     *) fail "can't read $MAVEN_REPOSITORY (HTTP $status for $core_pom)" ;;
 esac
 
+# The commit this script made for the release, as it wrote it down when it made it (in this clone's git config). The
+# release branch here could be moved by a fetch or a pull; this can't.
+made_commit() {
+    git config --local --get "lokal-release.$tag.commit" || true
+}
+
 # The release's pull request, as "<number> <OPEN|MERGED> <merged commit, or -> <queued|-> <its branch's commit>
 # <mine|other>", or nothing when there is none. A closed one that didn't merge is passed over: the release can be
 # started again. So is one from a fork, whose branch anyone can name as they like: the release's pull request is from
-# this repository's own branch.
+# this repository's own branch. Of several, it's the one this script made, at its commit; failing that, the newest.
 release_pull_request() {
+    local rows made
     # shellcheck disable=SC2016  # $owner, $name and $head are GraphQL's variables, not the shell's.
-    gh api graphql -F owner='{owner}' -F name='{repo}' -f head="$release_branch" -f query='
+    rows="$(gh api graphql -F owner='{owner}' -F name='{repo}' -f head="$release_branch" -f query='
         query($owner: String!, $name: String!, $head: String!) {
             viewer { login }
             repository(owner: $owner, name: $name) {
@@ -96,8 +104,13 @@ release_pull_request() {
                 }
             }
         }' --jq '.data.viewer.login as $me
-            | [.data.repository.pullRequests.nodes[] | select(.isCrossRepository | not)] | first | select(.)
-            | "\(.number) \(.state) \(.mergeCommit.oid // "-") \(if .mergeQueueEntry then "queued" else "-" end) \(.headRefOid) \(if .author.login == $me then "mine" else "other" end)"'
+            | .data.repository.pullRequests.nodes[] | select(.isCrossRepository | not)
+            | "\(.number) \(.state) \(.mergeCommit.oid // "-") \(if .mergeQueueEntry then "queued" else "-" end) \(.headRefOid) \(if .author.login == $me then "mine" else "other" end)"')" || return 1
+    made="$(made_commit)"
+    if [ -n "$made" ] && grep -m1 " $made mine\$" <<< "$rows"; then
+        return 0
+    fi
+    sed -n 1p <<< "$rows"
 }
 
 # One pull request, by its number, as "<OPEN|MERGED|CLOSED> <merged commit, or -> <queued|-> <its branch's commit>".
@@ -109,12 +122,12 @@ pull_request_now() {
             repository(owner: $owner, name: $name) {
                 pullRequest(number: $number) { state headRefOid mergeCommit { oid } mergeQueueEntry { id } }
             }
-        }' --jq '.data.repository.pullRequest
+        }' --jq '.data.repository.pullRequest | select(.)
             | "\(.state) \(.mergeCommit.oid // "-") \(if .mergeQueueEntry then "queued" else "-" end) \(.headRefOid)"'
 }
 
 # Stops unless the pull request is the one this script made here: opened by whoever runs this, and its branch at the
-# commit the release branch has here. What merges is then the version and nothing else.
+# commit this script made and wrote down. What merges is then the version and nothing else.
 check_its_ours() {
     # What to do about one that isn't: an open one can be closed and the release started over. A merged one is on
     # main for good, so a person looks at its commit, and tags it if it's the version and nothing else.
@@ -122,9 +135,9 @@ check_its_ours() {
     advice="Look at it on GitHub; close it to start the release over."
     [ -z "$release_commit" ] || advice="Look at $release_commit: if it only sets the version, tag it here (git tag $tag $release_commit) and run this again. If not, release the next version."
     [ "$author" = mine ] || fail "pull request #$pull_request, from $release_branch, was opened by someone else. $advice"
-    made="$(git rev-parse -q --verify "refs/heads/$release_branch" || true)"
+    made="$(made_commit)"
     [ -n "$made" ] && [ "$made" = "$head" ] \
-        || fail "pull request #$pull_request isn't at the commit this script made here (${made:-no $release_branch branch here}); its branch is at $head. $advice"
+        || fail "pull request #$pull_request isn't at the commit this script made here (${made:-none is on record in this clone}); its branch is at $head. $advice"
 }
 
 # Puts the pull request in main's merge queue, as it is at the commit this script made: with more commits on its
@@ -188,8 +201,13 @@ if [ -z "${pull_request:-}" ]; then
     # Back on main before anything goes to GitHub: if a step after this fails, this can be run again as it is.
     git checkout --quiet -B "$release_branch"
     git add -A
-    git commit --quiet -m "Release Core $version"
+    if ! git commit --quiet -m "Release Core $version"; then
+        git reset --quiet
+        git checkout --quiet main
+        fail "couldn't commit the release; see above. The version is set in the working tree, as after a dry run."
+    fi
     git checkout --quiet main
+    git config --local "lokal-release.$tag.commit" "$(git rev-parse "refs/heads/$release_branch")"
     git push --quiet origin --delete "$release_branch" 2> /dev/null || true
     git push --quiet origin "$release_branch"
     gh pr create --base main --head "$release_branch" --title "Release Core $version" \
@@ -219,6 +237,8 @@ if [ -z "$release_commit" ]; then
     [ "$queued" != queued ] || was_queued=true
     tries=0
     unqueued=0
+    refusals=0
+    silent=0
     refusal=''
     while :; do
         # A pull request just opened can't be queued until GitHub has looked at it, so this is tried until it's taken.
@@ -226,19 +246,26 @@ if [ -z "$release_commit" ]; then
             if refused="$(enqueue "$pull_request" "$head" 2>&1)"; then
                 was_queued=true
                 unqueued=0
-            elif [ "$refused" != "$refusal" ]; then
+            else
+                [ "$refused" = "$refusal" ] || echo "Not in the queue yet: $refused"
                 refusal="$refused"
-                echo "Not in the queue yet: $refusal"
+                # Long enough for GitHub to take a new pull request in; a refusal that lasts is one to look at.
+                refusals=$((refusals + 1))
+                [ $refusals -lt 45 ] || fail "pull request #$pull_request couldn't be put in the merge queue in 15 minutes: $refusal. Look at it on GitHub, then run this again."
             fi
         fi
         sleep 20
         tries=$((tries + 1))
-        if [ $tries -ge 270 ]; then
-            $was_queued || fail "pull request #$pull_request couldn't be put in the merge queue in 90 minutes: $refusal. Look at it on GitHub, then run this again."
-            fail "pull request #$pull_request hasn't merged after 90 minutes. Look at it on GitHub, then run this again."
-        fi
+        [ $tries -lt 270 ] || fail "pull request #$pull_request hasn't merged after 90 minutes. Look at it on GitHub, then run this again."
         # A read that fails, or says nothing, is tried again: GitHub not answering once isn't the release failing.
-        found="$(pull_request_now "$pull_request" 2> /dev/null)" || continue
+        # Fifteen in a row is GitHub not answering at all.
+        found="$(pull_request_now "$pull_request" 2> /dev/null)" || found=''
+        if [ -z "$found" ]; then
+            silent=$((silent + 1))
+            [ $silent -lt 15 ] || fail "can't read pull request #$pull_request from GitHub. Look at it there, then run this again."
+            continue
+        fi
+        silent=0
         read -r state merged queued now_head <<< "$found"
         case "${state:-}" in
             MERGED)
@@ -257,8 +284,7 @@ if [ -z "$release_commit" ]; then
                     unqueued=0
                 fi
                 ;;
-            CLOSED) fail "pull request #$pull_request was closed without merging. Run this again to start the release over." ;;
-            *) ;;
+            *) fail "pull request #$pull_request was closed without merging. Run this again to start the release over." ;;
         esac
     done
     echo "Merged as $release_commit."
@@ -276,6 +302,7 @@ checkout="$(mktemp -d)"
 remove_checkout() {
     git worktree remove --force "$checkout/release" 2> /dev/null || true
     rm -rf "$checkout"
+    git worktree prune
 }
 trap remove_checkout EXIT
 git worktree add --quiet --detach "$checkout/release" "$release_commit"
@@ -288,6 +315,7 @@ git rev-parse -q --verify "refs/tags/$tag" > /dev/null || git tag "$tag" "$relea
 git push origin "$tag"
 git branch --quiet -D "$release_branch" 2> /dev/null || true
 git push --quiet origin --delete "$release_branch" 2> /dev/null || true
+git config --local --unset "lokal-release.$tag.commit" 2> /dev/null || true
 
 this_repository="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 
