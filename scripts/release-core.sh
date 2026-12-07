@@ -21,8 +21,12 @@
 #
 # --dry-run stops before step 4: nothing is committed, tagged or pushed. A version it set is left in the working tree.
 #
-# Run again after it stopped in step 4, it goes on from where the release is: a pull request that's open is waited
-# for, and one that's merged is tagged. Nothing is done twice.
+# Run again after it stopped once the pull request is open, it goes on from where the release is: a pull request
+# that's open is waited for, and one that's merged is tagged. Nothing is done twice. Stopped before that, by a failed
+# check, it leaves the version it set in the working tree, as a dry run does.
+#
+# The pull request it follows is the one it made: opened by whoever runs this, from the commit on the release branch
+# here. Another's, or one whose branch got more commits, is refused, so nothing else rides into the release.
 #
 # Steps 5 and 6 can be run again by hand if one fails: re-run the failed workflow on GitHub, and for step 6
 #   gh workflow run add-release.yml --repo <the Maven repository's> -f repository=<this one> -f tag=core-v<version>
@@ -77,35 +81,57 @@ case $status in
     *) fail "can't read $MAVEN_REPOSITORY (HTTP $status for $core_pom)" ;;
 esac
 
-# The release's pull request, as "<number> <OPEN|MERGED|CLOSED> <merged commit, or -> <queued|->", or nothing when there
-# is none. A closed one that didn't merge is passed over: the release can be started again. So is one from a fork,
-# whose branch anyone can name as they like: the release's pull request is from this repository's own branch.
+# The release's pull request, as "<number> <OPEN|MERGED> <merged commit, or -> <queued|-> <its branch's commit>
+# <mine|other>", or nothing when there is none. A closed one that didn't merge is passed over: the release can be
+# started again. So is one from a fork, whose branch anyone can name as they like: the release's pull request is from
+# this repository's own branch.
 release_pull_request() {
     # shellcheck disable=SC2016  # $owner, $name and $head are GraphQL's variables, not the shell's.
     gh api graphql -F owner='{owner}' -F name='{repo}' -f head="$release_branch" -f query='
         query($owner: String!, $name: String!, $head: String!) {
+            viewer { login }
             repository(owner: $owner, name: $name) {
-                pullRequests(headRefName: $head, baseRefName: "main", first: 20, orderBy: { field: CREATED_AT, direction: DESC }) {
-                    nodes { number state isCrossRepository mergeCommit { oid } mergeQueueEntry { id } }
+                pullRequests(headRefName: $head, baseRefName: "main", states: [OPEN, MERGED], first: 100, orderBy: { field: CREATED_AT, direction: DESC }) {
+                    nodes { number state isCrossRepository headRefOid author { login } mergeCommit { oid } mergeQueueEntry { id } }
                 }
             }
-        }' --jq '[.data.repository.pullRequests.nodes[] | select(.state != "CLOSED" and (.isCrossRepository | not))] | first | select(.)
-            | "\(.number) \(.state) \(.mergeCommit.oid // "-") \(if .mergeQueueEntry then "queued" else "-" end)"'
+        }' --jq '.data.viewer.login as $me
+            | [.data.repository.pullRequests.nodes[] | select(.isCrossRepository | not)] | first | select(.)
+            | "\(.number) \(.state) \(.mergeCommit.oid // "-") \(if .mergeQueueEntry then "queued" else "-" end) \(.headRefOid) \(if .author.login == $me then "mine" else "other" end)"'
 }
 
-# Puts the pull request in main's merge queue. `gh pr merge` can't: with a queue it asks for auto-merge, which is off.
+# Stops unless the pull request is the one this script made here: opened by whoever runs this, and its branch at the
+# commit the release branch has here. What merges is then the version and nothing else.
+check_its_ours() {
+    # What to do about one that isn't: an open one can be closed and the release started over. A merged one is on
+    # main for good, so a person looks at its commit, and tags it if it's the version and nothing else.
+    local advice made
+    advice="Look at it on GitHub; close it to start the release over."
+    [ -z "$release_commit" ] || advice="Look at $release_commit: if it only sets the version, tag it here (git tag $tag $release_commit) and run this again. If not, release the next version."
+    [ "$author" = mine ] || fail "pull request #$pull_request, from $release_branch, was opened by someone else. $advice"
+    made="$(git rev-parse -q --verify "refs/heads/$release_branch" || true)"
+    [ -n "$made" ] && [ "$made" = "$head" ] \
+        || fail "pull request #$pull_request isn't at the commit this script made here (${made:-no $release_branch branch here}); its branch is at $head. $advice"
+}
+
+# Puts the pull request in main's merge queue, as it is at the commit this script made: with more commits on its
+# branch, GitHub refuses. `gh pr merge` can't do this: with a queue it asks for auto-merge, which is off.
 enqueue() {
     local id
     id="$(gh pr view "$1" --json id --jq .id)"
-    # shellcheck disable=SC2016  # $id is GraphQL's variable.
-    gh api graphql --silent -f id="$id" \
-        -f query='mutation($id: ID!) { enqueuePullRequest(input: { pullRequestId: $id }) { mergeQueueEntry { id } } }'
+    # shellcheck disable=SC2016  # $id and $head are GraphQL's variables.
+    gh api graphql --silent -f id="$id" -f head="$2" \
+        -f query='mutation($id: ID!, $head: GitObjectID!) { enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $head }) { mergeQueueEntry { id } } }'
 }
+
+# The last release's tag is what the API is compared with. Without it here, the comparison passes for want of one.
+git fetch --quiet origin 'refs/tags/core-v*:refs/tags/core-v*' 'refs/tags/react-native-core-v*:refs/tags/react-native-core-v*' \
+    || fail "can't fetch the release tags from GitHub, or one here differs from GitHub's"
 
 release_commit=''
 if ! $dry_run; then
     found="$(release_pull_request)" || fail "can't read this repository's pull requests; is gh signed in?"
-    read -r pull_request state merged queued <<< "$found"
+    read -r pull_request state merged queued head author <<< "$found"
     if [ "${state:-}" = MERGED ]; then
         [ "$merged" != - ] || fail "pull request #$pull_request has just merged, and GitHub doesn't name its commit yet. Run this again."
         release_commit="$merged"
@@ -155,45 +181,74 @@ if [ -z "${pull_request:-}" ]; then
     git push --quiet origin "$release_branch"
     gh pr create --base main --head "$release_branch" --title "Release Core $version" \
         --body "Sets the version to $version. Made by \`scripts/release-core.sh\`, which tags the merged commit \`$tag\`; the tag starts the release." > /dev/null
-    found="$(release_pull_request)" || found=''
-    read -r pull_request state merged queued <<< "$found"
+    # GitHub lists a pull request a moment after it's opened.
+    tries=0
+    found=''
+    while [ -z "$found" ] && [ $tries -lt 10 ]; do
+        found="$(release_pull_request 2> /dev/null)" || found=''
+        [ -n "$found" ] || { sleep 3; tries=$((tries + 1)); }
+    done
+    read -r pull_request state merged queued head author <<< "$found"
     [ -n "${pull_request:-}" ] || fail "opened the release's pull request, but can't find it. Look at the repository's pull requests, then run this again."
     echo "Pull request #$pull_request."
 fi
 
-# The queue runs the checks main requires on the release as it will merge, and merges it. A pull request the queue
-# drops, because a check failed, is open and not queued.
+# A tag that's here on the merged commit is someone's word that the commit is the release. Short of that, the pull
+# request has to be the one this script made.
+if [ -z "$release_commit" ] || ! git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+    check_its_ours
+fi
+
+# The queue runs the checks main requires on the release as it will merge, and merges it.
 if [ -z "$release_commit" ]; then
     step "Waiting for pull request #$pull_request to merge through main's queue"
     was_queued=false
     [ "$queued" != queued ] || was_queued=true
     tries=0
+    unqueued=0
+    missing=0
+    refusal=''
     while :; do
-        # A pull request just opened can't be queued until GitHub has looked at it, so this is tried for a while.
+        # A pull request just opened can't be queued until GitHub has looked at it, so this is tried until it's taken.
         if ! $was_queued; then
-            if refusal="$(enqueue "$pull_request" 2>&1)"; then
+            if refused="$(enqueue "$pull_request" "$head" 2>&1)"; then
                 was_queued=true
-            elif [ $tries -ge 15 ]; then
-                fail "can't put pull request #$pull_request in the merge queue: $refusal. Queue it on GitHub, then run this again."
+                unqueued=0
+            elif [ "$refused" != "$refusal" ]; then
+                refusal="$refused"
+                echo "Not in the queue yet: $refusal"
             fi
         fi
         sleep 20
         tries=$((tries + 1))
-        [ $tries -lt 270 ] || fail "pull request #$pull_request hasn't merged after 90 minutes. Look at it on GitHub, then run this again."
+        if [ $tries -ge 270 ]; then
+            $was_queued || fail "pull request #$pull_request couldn't be put in the merge queue in 90 minutes: $refusal. Look at it on GitHub, then run this again."
+            fail "pull request #$pull_request hasn't merged after 90 minutes. Look at it on GitHub, then run this again."
+        fi
         # A read that fails is tried again: GitHub not answering once isn't the release failing.
         found="$(release_pull_request 2> /dev/null)" || continue
-        read -r _ state merged queued <<< "$found"
+        read -r _ state merged queued now_head _ <<< "$found"
         case "${state:-}" in
             MERGED)
                 # The merged commit is named a moment after the pull request shows as merged.
                 [ "$merged" = - ] || { release_commit="$merged"; break; }
                 ;;
             OPEN)
+                missing=0
+                [ "$now_head" = "$head" ] || fail "pull request #$pull_request's branch got more commits ($now_head). Look at it on GitHub; close it to start the release over."
+                # Out of the queue on two reads running, not one: the entry can be gone a moment before the merge shows.
                 if $was_queued && [ "$queued" != queued ]; then
-                    fail "pull request #$pull_request left the merge queue without merging: a check failed. Look at it on GitHub, fix the cause, and run this again; it's queued again."
+                    unqueued=$((unqueued + 1))
+                    [ $unqueued -lt 2 ] || fail "pull request #$pull_request left the merge queue without merging: a check failed, or it was taken out. Look at it on GitHub, fix the cause, and run this again; it's queued again."
+                else
+                    unqueued=0
                 fi
                 ;;
-            *) fail "pull request #$pull_request was closed without merging. Run this again to start the release over." ;;
+            *)
+                # Neither open nor merged: closed. On three reads running, since one empty answer isn't that.
+                missing=$((missing + 1))
+                [ $missing -lt 3 ] || fail "pull request #$pull_request was closed without merging. Run this again to start the release over."
+                ;;
         esac
     done
     echo "Merged as $release_commit."
@@ -202,17 +257,22 @@ fi
 step "Tagging $release_commit as $tag"
 git fetch --quiet origin main
 git merge --quiet --ff-only origin/main
-git cat-file -e "$release_commit^{commit}" 2> /dev/null || fail "the merged commit $release_commit isn't on main here"
+git merge-base --is-ancestor "$release_commit" origin/main 2> /dev/null || fail "the merged commit $release_commit isn't on GitHub's main"
 # The tag has to be the version it names: publish-core.yml checks the same, and stops if it isn't.
 grep -qx "coreSdkVersion=$version" <(git show "$release_commit:kmp/gradle.properties") || fail "$release_commit doesn't set the version to $version"
 # The API was compared before the pull request opened, and other pull requests may have merged before this one did.
 # What gets tagged is compared again, as it merged: a release can't be taken back.
 checkout="$(mktemp -d)"
+remove_checkout() {
+    git worktree remove --force "$checkout/release" 2> /dev/null || true
+    rm -rf "$checkout"
+}
+trap remove_checkout EXIT
 git worktree add --quiet --detach "$checkout/release" "$release_commit"
 api_grew=true
 "$checkout/release/scripts/check-api-since-release.sh" "$version" || api_grew=false
-git worktree remove --force "$checkout/release"
-rmdir "$checkout"
+remove_checkout
+trap - EXIT
 $api_grew || fail "main lost API before the release merged; see above. $version is on main but isn't tagged or released. Bring the API back through a pull request, then release the next version."
 git rev-parse -q --verify "refs/tags/$tag" > /dev/null || git tag "$tag" "$release_commit"
 git push origin "$tag"

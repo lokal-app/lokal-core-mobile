@@ -23,7 +23,7 @@ npm --workspace @lokal-app/react-native-core test
 
 ## Release
 
-Core and its React Native package share one version, and are released in two steps from the repository root, on `main` with a clean git tree. Core first:
+Core and its React Native package share one version, and are released in two steps from the repository root, with a clean git tree. Core first, on `main`:
 
 ```bash
 scripts/release-core.sh <version>
