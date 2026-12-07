@@ -27,7 +27,6 @@ set -euo pipefail
 repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
 . "$repo_dir/scripts/lokal-maven.sh"
 
-a_minute_ago() { date -u -v-1M +%Y-%m-%dT%H:%M:%SZ 2> /dev/null || date -u -d '1 minute ago' +%Y-%m-%dT%H:%M:%SZ; }
 fail() { echo "release: $*" >&2; exit 1; }
 step() { echo; echo "== $*"; }
 
@@ -89,36 +88,36 @@ git rev-parse -q --verify "refs/tags/$tag" > /dev/null || git tag "$tag"
 git log --oneline -1
 
 step "Pushing $branch and $tag"
-# A minute back: this computer's clock and GitHub's needn't agree to the second.
-pushed_at="$(a_minute_ago)"
 git push origin "$branch"
 git push origin "$tag"
 
 this_repository="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 
-# The newest run of a workflow that started after a moment, once there is one. A run takes a few seconds to appear.
-#   run_started_since <repository> <workflow file> <event> <ISO time>
-run_started_since() {
-    local id='' tries=0
+# The run of publish-core.yml that pushing this tag started: on the tag, at this commit. A run takes a few seconds to
+# appear.
+tag_run() {
+    local id='' tries=0 commit
+    commit="$(git rev-parse HEAD)"
     while [ -z "$id" ] && [ $tries -lt 30 ]; do
-        id="$(gh run list --repo "$1" --workflow "$2" --event "$3" --limit 5 --json databaseId,createdAt \
-            --jq "[.[] | select(.createdAt >= \"$4\")] | first | .databaseId // empty")"
+        id="$(gh run list --repo "$this_repository" --workflow publish-core.yml --event push --branch "$tag" --limit 5 \
+            --json databaseId,headSha --jq "[.[] | select(.headSha == \"$commit\")] | first | .databaseId // empty")"
         [ -n "$id" ] || { sleep 4; tries=$((tries + 1)); }
     done
-    [ -n "$id" ] || fail "no run of $2 appeared in $1. Look at its Actions tab."
+    [ -n "$id" ] || fail "no run of publish-core.yml appeared for $tag. Look at $this_repository's Actions tab."
     echo "$id"
 }
 
 step "Waiting for GitHub to build and sign Core $version"
-run="$(run_started_since "$this_repository" publish-core.yml push "$pushed_at")"
+run="$(tag_run)"
 gh run watch "$run" --repo "$this_repository" --exit-status > /dev/null \
     || fail "publish-core.yml failed: gh run view $run --repo $this_repository --log-failed. Fix the cause, re-run it there, then run step 6 by hand (see the top of this script)."
 echo "Built, signed and attached to the release $tag."
 
+# gh prints the address of the run it started, which ends in the run's ID: this release's run, and no other library's.
 step "Adding it to $MAVEN_REPOSITORY"
-started_at="$(a_minute_ago)"
-gh workflow run add-release.yml --repo "$MAVEN_REPOSITORY_SOURCE" -f repository="$this_repository" -f tag="$tag"
-run="$(run_started_since "$MAVEN_REPOSITORY_SOURCE" add-release.yml workflow_dispatch "$started_at")"
+started="$(gh workflow run add-release.yml --repo "$MAVEN_REPOSITORY_SOURCE" -f repository="$this_repository" -f tag="$tag")"
+run="$(grep -Eo '/actions/runs/[0-9]+' <<< "$started" | grep -Eo '[0-9]+$' | tail -1 || true)"
+[ -n "$run" ] || fail "started \"Add a release\" in $MAVEN_REPOSITORY_SOURCE, but gh didn't say which run it is (update gh). Watch it on that repository's Actions tab; nothing more is needed here once it passes."
 gh run watch "$run" --repo "$MAVEN_REPOSITORY_SOURCE" --exit-status > /dev/null \
     || fail "the Maven repository didn't take the release: gh run view $run --repo $MAVEN_REPOSITORY_SOURCE --log-failed"
 

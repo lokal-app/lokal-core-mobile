@@ -70,7 +70,8 @@ subprojects {
                 url = uri(releaseRepository)
             }
         }
-        tasks.matching { it.name == "publishAllPublicationsToReleaseRepository" }.configureEach { mustRunAfter(cleanReleaseRepository) }
+        // Each publication's own task too, or one asked for by name could run first and have its files cleaned away.
+        tasks.matching { it.name.endsWith("ToReleaseRepository") }.configureEach { mustRunAfter(cleanReleaseRepository) }
         publishRelease.configure { dependsOn(tasks.matching { it.name == "publishAllPublicationsToReleaseRepository" }) }
         extensions.configure<MavenPublishBaseExtension> {
             // Signs when a key is given (signingInMemoryKey, or signing.keyId with a key ring file), so
