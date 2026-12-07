@@ -11,7 +11,28 @@ An app doesn't add Core itself. It comes with each Lokal SDK the app uses, and t
 
 Core is before 1.0. Its version is `coreSdkVersion` in [`kmp/gradle.properties`](kmp/gradle.properties), and the React Native package has the same one.
 
-1.0.0 will be the first release on Maven Central. Until then the Kotlin artifacts are on no public repository: build them from this repository, as below.
+Core is published to Lokal's Maven repository, `https://lokal-app.github.io/maven` ([how it's kept](https://github.com/lokal-app/maven)). A Gradle project adds it in `settings.gradle.kts`, for plugins and for libraries, ahead of the public repositories:
+
+```kotlin
+pluginManagement {
+    repositories {
+        maven("https://lokal-app.github.io/maven") { content { includeGroupByRegex("com\\.lokalapps(\\..*)?") } }
+        google()
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        maven("https://lokal-app.github.io/maven") { content { includeGroupByRegex("com\\.lokalapps(\\..*)?") } }
+        google()
+        mavenCentral()
+    }
+}
+```
+
+The filter asks that repository for Lokal's libraries only. A React Native app adds nothing: the package's config plugin writes these lines. `1.0.0-rc.1` is on Maven Central too, where it was first published; no other version is.
 
 Within a line of versions (`0.<minor>` before 1.0, the major version after), Core's public API only grows. The API is kept in the `api/` folders, and a release that removes or changes a line of it must start a new line.
 
@@ -41,7 +62,7 @@ npm install
 npm --workspace @lokal-app/react-native-core test
 ```
 
-The test app. It takes Core from Maven by version, not from `kmp/`'s sources, so it needs that version of Core: from Maven Central once released, or built into Maven Local (the app sets `useMavenLocal`):
+The test app. It takes Core from Maven by version, not from `kmp/`'s sources, so it needs that version of Core: from Lokal's Maven repository once released, or built into Maven Local (the app sets `useMavenLocal`):
 
 ```sh
 cd kmp && ./gradlew publishToMavenLocal

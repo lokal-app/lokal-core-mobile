@@ -41,7 +41,7 @@ test("the iOS settings file has the app, Core, the Maven folders and the SDKs' p
   );
 });
 
-test("the KMP host reads the Maven folders before Maven Local, for plugins and for libraries", () => {
+test("the KMP host reads the Maven folders, then Maven Local, then Lokal's repository, for plugins and for libraries", () => {
   const readsFolders = /providers\.gradleProperty\("lokalMavenRepositories"\)[^\n]*maven \{ url = java\.io\.File\(folder\)\.toURI\(\) \}/;
   const block = (text: string, name: string) => {
     const start = text.indexOf(`${name} {`);
@@ -60,7 +60,11 @@ test("the KMP host reads the Maven folders before Maven Local, for plugins and f
     // Maven Local answers only for Lokal's groups, never for whatever else is in ~/.m2.
     assert.doesNotMatch(repositories, /mavenLocal\(\)/, `${file} ${name}: Maven Local must be filtered`);
     const local = repositories.indexOf('mavenLocal { content { includeGroupByRegex("com\\\\.lokalapps(\\\\..*)?") } }');
-    if (local >= 0) assert.ok(repositories.search(readsFolders) < local, `${file} ${name}: Maven folders come before Maven Local`);
+    assert.ok(local >= 0, `${file} ${name}: Maven Local, filtered`);
+    assert.ok(repositories.search(readsFolders) < local, `${file} ${name}: Maven folders come before Maven Local`);
+    // Where Core is published: after what's on this computer, and for Lokal's groups only.
+    const lokal = repositories.indexOf('maven { url = java.net.URI("https://lokal-app.github.io/maven"); content { includeGroupByRegex("com\\\\.lokalapps(\\\\..*)?") } }');
+    assert.ok(lokal > local, `${file} ${name}: Lokal's Maven repository comes after Maven Local`);
   }
 });
 

@@ -31,5 +31,6 @@ serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-jso
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
-# Publishes every module to Maven Central: sources and javadoc jars, the POM Central asks for, signing, the upload.
+# What every published module needs: sources and javadoc jars, a full POM, and signing. The root build file adds where
+# a release is built to.
 maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "maven-publish" }

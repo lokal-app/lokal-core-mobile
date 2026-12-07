@@ -11,6 +11,7 @@ import {
   configureRepositoryForwarding,
   configureSettings,
   configureSettingsPlugins,
+  LOKAL_MAVEN,
   MAVEN_LOCAL,
 } from '../build/android/withAndroidKmpHost';
 import { CORE_SDK_VERSION } from '../build/options';
@@ -45,33 +46,42 @@ test("settings include the app's copy of the KMP host after the app, once", () =
 const FOLDERS = ['/apps/demo/node_modules/@lokal/core/maven', "/apps/O'Brien/node_modules/@lokal/payment/maven"];
 const NO_FOLDERS: string[] = [];
 
-test('every Maven folder comes before Maven Local, which is added only when asked', () => {
+test("every Maven folder comes before Maven Local, which is added only when asked, and Lokal's repository is last", () => {
   const on = configureProjectRepositories(BUILD_GRADLE, true, FOLDERS);
   const lines = on.split('\n');
   const begin = lines.findIndex((line) => line.startsWith('// @generated begin lokal-kmp-repositories'));
   assert.equal(lines[begin - 1], '  repositories {');
-  assert.deepEqual(lines.slice(begin + 1, begin + 4), [
+  assert.deepEqual(lines.slice(begin + 1, begin + 5), [
     "    maven { url = new File('/apps/demo/node_modules/@lokal/core/maven').toURI() }",
     "    maven { url = new File('/apps/O\\'Brien/node_modules/@lokal/payment/maven').toURI() }",
     `    ${MAVEN_LOCAL}`,
+    `    ${LOKAL_MAVEN}`,
   ]);
+  assert.ok(lines[begin + 5].startsWith('// @generated end lokal-kmp-repositories'));
   assert.equal(configureProjectRepositories(on, true, FOLDERS), on);
   const off = configureProjectRepositories(on, false, FOLDERS);
   assert.doesNotMatch(off, /mavenLocal/);
   assert.match(off, /@lokal\/payment\/maven/);
-  assert.equal(configureProjectRepositories(on, false, []), BUILD_GRADLE);
+  // With nothing on this computer to use, Lokal's repository is the only line: it's where Core comes from.
+  const alone = configureProjectRepositories(on, false, []).split('\n');
+  const first = alone.findIndex((line) => line.startsWith('// @generated begin lokal-kmp-repositories'));
+  assert.deepEqual(alone.slice(first + 1, first + 3), [`    ${LOKAL_MAVEN}`, '// @generated end lokal-kmp-repositories']);
 });
 
-test("the app's plugin repositories list every Maven folder, Maven Local when asked, then the public ones", () => {
+test("Lokal's repository answers only for Lokal's groups", () => {
+  assert.equal(LOKAL_MAVEN, "maven { url = uri('https://lokal-app.github.io/maven'); content { includeGroupByRegex 'com\\\\.lokalapps(\\\\..*)?' } }");
+});
+
+test("the app's plugin repositories list every Maven folder, Maven Local when asked, Lokal's repository, then the public ones", () => {
   const once = configurePluginRepositories(SETTINGS, FOLDERS, false);
   assert.match(once, /^pluginManagement \{\n\/\/ @generated begin lokal-kmp-plugin-repositories[^\n]*\n {2}repositories \{\n {4}maven \{ url = new File\('\/apps\/demo\/node_modules\/@lokal\/core\/maven'\)/);
   assert.match(once, /@lokal\/payment\/maven/);
   assert.doesNotMatch(once, /mavenLocal/);
-  assert.match(once, /\) \}\n {4}gradlePluginPortal\(\)\n {4}google\(\)\n {4}mavenCentral\(\)\n {2}\}/);
+  assert.ok(once.includes(`payment/maven').toURI() }\n    ${LOKAL_MAVEN}\n    gradlePluginPortal()\n    google()\n    mavenCentral()\n  }`), once);
   assert.equal(configurePluginRepositories(once, FOLDERS, false), once);
   assert.doesNotMatch(configurePluginRepositories(once, FOLDERS.slice(0, 1), false), /@lokal\/payment\/maven/);
   const on = configurePluginRepositories(once, FOLDERS, true);
-  assert.ok(on.includes(`payment/maven').toURI() }\n    ${MAVEN_LOCAL}\n    gradlePluginPortal()`), on);
+  assert.ok(on.includes(`payment/maven').toURI() }\n    ${MAVEN_LOCAL}\n    ${LOKAL_MAVEN}\n    gradlePluginPortal()`), on);
   assert.doesNotMatch(configurePluginRepositories(on, FOLDERS, false), /mavenLocal/);
 });
 
