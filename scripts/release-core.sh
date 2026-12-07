@@ -22,8 +22,9 @@
 # --dry-run stops before step 4: nothing is committed, tagged or pushed. A version it set is left in the working tree.
 #
 # Run again after it stopped once the pull request is open, it goes on from where the release is: a pull request
-# that's open is waited for, and one that's merged is tagged. Nothing is done twice. Stopped before that, by a failed
-# check, it leaves the version it set in the working tree, as a dry run does.
+# that's open is waited for, and one that's merged is tagged. Nothing on main or in the tags is done twice; step 6 is
+# started again, which is harmless: the Maven repository takes a version once and refuses it after. Stopped before
+# that, by a failed check, it leaves the version it set in the working tree, as a dry run does.
 #
 # The pull request it follows is the one it made: opened by whoever runs this, at the commit it made, which it writes
 # down in this clone's git config. Another's, or one whose branch got more commits, is refused, so nothing else rides
@@ -328,7 +329,11 @@ api_grew=true
 remove_checkout
 trap - EXIT
 $api_grew || fail "main lost API before the release merged; see above. $version is on main but isn't tagged or released. Bring the API back through a pull request, then release the next version."
-git rev-parse -q --verify "refs/tags/$tag" > /dev/null || git tag "$tag" "$release_commit"
+if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+    [ "$(git rev-list -n1 "$tag")" = "$release_commit" ] || fail "tag $tag is here already, and not on $release_commit"
+else
+    git tag "$tag" "$release_commit"
+fi
 git push origin "$tag"
 # The release branch has done its work. It's removed only where it's still what this release made: here at the commit
 # written down, on GitHub at the commit that merged. One that has moved is someone's, and is left.
