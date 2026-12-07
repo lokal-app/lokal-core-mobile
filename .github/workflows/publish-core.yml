@@ -87,20 +87,21 @@ jobs:
       # A version with a suffix (1.0.0-rc.1) is a pre-release on GitHub, so it isn't shown as the latest.
       #
       # gh makes the release as a draft, attaches the archive, then publishes it. Run again after a failure, this
-      # finds what the failed run left: a release with its archive is done, and a draft without one is made again.
-      # A published release can't be changed, so one without its archive needs a new version.
+      # finds what the failed run left. A draft, with its archive or without, is made again: nobody can fetch from a
+      # draft. A published release with its archive is done. A published release can't be changed, so one without
+      # its archive needs a new version.
       - name: Release on GitHub
         if: github.event_name == 'push'
         run: |
           version="${GITHUB_REF_NAME#core-v}"
           if existing="$(gh release view "$GITHUB_REF_NAME" --json isDraft,assets --jq '"\(.isDraft) \([.assets[].name] | join(","))"' 2> /dev/null)"; then
             case "$existing" in
-              *maven-repository.zip*)
-                echo "The release $GITHUB_REF_NAME already has its archive."
-                exit 0 ;;
               true*)
-                echo "Removing the draft an earlier run left without its archive."
+                echo "Removing the draft an earlier run left."
                 gh release delete "$GITHUB_REF_NAME" --yes ;;
+              *maven-repository.zip*)
+                echo "The release $GITHUB_REF_NAME is published with its archive."
+                exit 0 ;;
               *)
                 echo "::error::The release $GITHUB_REF_NAME is published without its archive, and a published release can't be changed. Release a new version."
                 exit 1 ;;
