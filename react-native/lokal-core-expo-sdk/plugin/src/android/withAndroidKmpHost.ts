@@ -88,15 +88,23 @@ export function configureSettings(contents: string, hostPath: string): string {
 export const MAVEN_LOCAL = "mavenLocal { content { includeGroupByRegex 'com\\\\.lokalapps(\\\\..*)?' } }";
 
 /**
- * The app's plugin repositories: the Lokal SDKs' Maven folders, Maven Local when asked, and the usual public ones.
- * Expo's template leaves pluginManagement with Gradle's default (the plugin portal only), and the settings plugins
- * Core names need their Kotlin dependencies from Maven Central and, for SDK builds published on this computer,
- * Maven Local.
+ * Lokal's Maven repository, where Core and the Lokal SDKs are published, answering only for Lokal's own groups: a
+ * build doesn't ask it for anything else. It comes after the Maven folders and Maven Local, so a build of an SDK on
+ * this computer is used before the published one. Groovy, as Expo's template is.
+ */
+export const LOKAL_MAVEN =
+  "maven { url = uri('https://lokal-app.github.io/maven'); content { includeGroupByRegex 'com\\\\.lokalapps(\\\\..*)?' } }";
+
+/**
+ * The app's plugin repositories: the Lokal SDKs' Maven folders, Maven Local when asked, Lokal's Maven repository, and
+ * the usual public ones. Expo's template leaves pluginManagement with Gradle's default (the plugin portal only), and
+ * the settings plugins Core names come from Lokal's repository and need their Kotlin dependencies from Maven Central.
  */
 export function configurePluginRepositories(contents: string, folders: string[], useMavenLocal: boolean): string {
   const lines = [
     ...folders.map((folder) => `    ${mavenFolder(folder)}`),
     ...(useMavenLocal ? [`    ${MAVEN_LOCAL}`] : []),
+    `    ${LOKAL_MAVEN}`,
     '    gradlePluginPortal()',
     '    google()',
     '    mavenCentral()',
@@ -157,15 +165,18 @@ export function configureRepositoryForwarding(contents: string): string {
 }
 
 /**
- * Adds the Lokal SDKs' Maven folders to every project's repositories, then Maven Local when asked, for SDK builds
- * published on this computer.
+ * Adds to every project's repositories the Lokal SDKs' Maven folders, then Maven Local when asked, for SDK builds
+ * published on this computer, then Lokal's Maven repository, where Core is published.
  */
 export function configureProjectRepositories(contents: string, useMavenLocal: boolean, folders: string[]): string {
   // Earlier versions wrote Maven Local alone, under its own tag.
   const withoutOld = removeContents({ src: contents, tag: 'lokal-kmp-maven-local' }).contents;
   const withoutBlock = removeContents({ src: withoutOld, tag: 'lokal-kmp-repositories' }).contents;
-  const lines = [...folders.map((folder) => `    ${mavenFolder(folder)}`), ...(useMavenLocal ? [`    ${MAVEN_LOCAL}`] : [])];
-  if (lines.length === 0) return withoutBlock;
+  const lines = [
+    ...folders.map((folder) => `    ${mavenFolder(folder)}`),
+    ...(useMavenLocal ? [`    ${MAVEN_LOCAL}`] : []),
+    `    ${LOKAL_MAVEN}`,
+  ];
 
   return mergeContents({
     tag: 'lokal-kmp-repositories',

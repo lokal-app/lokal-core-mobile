@@ -17,9 +17,38 @@ allprojects {
     version = providers.gradleProperty("coreSdkVersion").get()
 }
 
+// One release of Core as a Maven repository of its own, in a folder: every module, built and signed, laid out as
+// group/artifact/version. `releaseArchive` zips it; .github/workflows/publish-core.yml attaches that file to the
+// release on GitHub, and Lokal's Maven repository takes it from there after checking it.
+val releaseRepository = layout.buildDirectory.dir("release-repository")
+
+val cleanReleaseRepository = tasks.register<Delete>("cleanReleaseRepository") {
+    description = "Empties the folder a release is built into."
+    delete(releaseRepository)
+}
+
+val publishRelease = tasks.register("publishRelease") {
+    group = "publishing"
+    description = "Builds every published module into build/release-repository."
+    dependsOn(cleanReleaseRepository)
+}
+
+tasks.register<Zip>("releaseArchive") {
+    group = "publishing"
+    description = "Zips the release into build/maven-repository.zip, as Lokal's Maven repository takes it."
+    dependsOn(publishRelease)
+    from(releaseRepository)
+    // A list of one version, which would say this release is the only one. Lokal's repository writes its own.
+    exclude("**/maven-metadata.xml*")
+    archiveFileName.set("maven-repository.zip")
+    destinationDirectory.set(layout.buildDirectory)
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+}
+
 // What every published module ships, applied here so new modules inherit it: klibs that record source paths relative
-// to this project rather than this machine's folders, and what Maven Central asks of each publication: a sources jar,
-// a javadoc jar (empty: the API's documentation is in the sources), a full POM, and a signature.
+// to this project rather than this machine's folders, and what a Maven repository's users expect of each publication:
+// a sources jar, a javadoc jar (empty: the API's documentation is in the sources), a full POM, and a signature.
 subprojects {
     // Multiplatform modules have no `test` task, so `./gradlew test` would skip their tests. This one runs every
     // target's: common, Android host and iOS simulator.
@@ -35,12 +64,19 @@ subprojects {
     }
     plugins.withId("maven-publish") {
         pluginManager.apply("com.vanniktech.maven.publish")
+        extensions.configure<PublishingExtension> {
+            repositories.maven {
+                name = "release"
+                url = uri(releaseRepository)
+            }
+        }
+        // Each publication's own task too, or one asked for by name could run first and have its files cleaned away.
+        tasks.matching { it.name.endsWith("ToReleaseRepository") }.configureEach { mustRunAfter(cleanReleaseRepository) }
+        publishRelease.configure { dependsOn(tasks.matching { it.name == "publishAllPublicationsToReleaseRepository" }) }
         extensions.configure<MavenPublishBaseExtension> {
-            // publishToMavenCentral uploads and stops; the release is a second step, on the Central Portal or with
-            // publishAndReleaseToMavenCentral. Needs mavenCentralUsername and mavenCentralPassword (a Portal token).
-            publishToMavenCentral()
             // Signs when a key is given (signingInMemoryKey, or signing.keyId with a key ring file), so
-            // publishToMavenLocal works on a machine without one. Central rejects an unsigned upload.
+            // publishToMavenLocal and publishRelease work on a machine without one. Lokal's Maven repository refuses
+            // an unsigned release.
             if (providers.gradleProperty("signingInMemoryKey").isPresent || providers.gradleProperty("signing.keyId").isPresent) signAllPublications()
             pom {
                 name.set(project.name)

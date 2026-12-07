@@ -32,6 +32,8 @@ buildscript {
         // The Maven folders inside each SDK's npm package, comma-separated. Core's config plugin lists them.
         providers.gradleProperty("lokalMavenRepositories").orNull.orEmpty().split(',').filter(String::isNotBlank).forEach { folder -> maven { url = java.io.File(folder).toURI() } }
         if (property("lokalUseMavenLocal") == "true") mavenLocal { content { includeGroupByRegex("com\\.lokalapps(\\..*)?") } }
+        // Where Core is published. After the two above, so an SDK built on this computer is used before the published one.
+        maven { url = java.net.URI("https://lokal-app.github.io/maven"); content { includeGroupByRegex("com\\.lokalapps(\\..*)?") } }
         gradlePluginPortal()
         google()
         mavenCentral()

@@ -29,14 +29,14 @@ Core and its React Native package share one version, and are released in two ste
 scripts/release-core.sh <version>
 ```
 
-It checks Core's public API only grew since the last release (`scripts/check-api-since-release.sh`): a removed or changed line in the `api/` dumps, Kotlin's under `kmp/` or the React Native package's JS (`lokal-core-expo-sdk/api/`, rewritten with `npm --workspace @lokal-app/react-native-core run api:update`), needs a version on a new line (`0.2.0` after `0.1.x`). It then sets the version (`scripts/set-version.sh`: `coreSdkVersion`, the package's `version` and `lokalCoreSdk.nativeVersion`, the test app's pin), runs the checks above, commits, tags `core-v<version>` and pushes. The tag starts `.github/workflows/publish-core.yml`, which signs Core with the repository's secrets and publishes it to Maven Central. Run by hand, that workflow only uploads, for Central to check.
+It checks Core's public API only grew since the last release (`scripts/check-api-since-release.sh`): a removed or changed line in the `api/` dumps, Kotlin's under `kmp/` or the React Native package's JS (`lokal-core-expo-sdk/api/`, rewritten with `npm --workspace @lokal-app/react-native-core run api:update`), needs a version on a new line (`0.2.0` after `0.1.x`). It then sets the version (`scripts/set-version.sh`: `coreSdkVersion`, the package's `version` and `lokalCoreSdk.nativeVersion`, the test app's pin), runs the checks above, commits, tags `core-v<version>` and pushes. The tag starts `.github/workflows/publish-core.yml`, which builds the release as a Maven repository of that one version (`./gradlew releaseArchive`), signs it with the repository's secrets and attaches it to a release on GitHub. The script waits for that, then starts the "Add a release" workflow of Lokal's Maven repository ([lokal-app/maven](https://github.com/lokal-app/maven), served at `https://lokal-app.github.io/maven`; `scripts/lokal-maven.sh` has both), which checks every file's signature before publishing, and waits until Core can be downloaded. Run by hand, `publish-core.yml` only builds the archive and keeps it with the run.
 
-Then the package, once Core is on Maven Central, with `gh` allowed to publish packages:
+Then the package, once Core is published, with `gh` allowed to publish packages:
 
 ```bash
 scripts/release-rn.sh <version>
 ```
 
-It runs the same checks, tags `react-native-core-v<version>`, checks Core at that version is on Maven Central (the package ships no Core artifacts; apps take them from there), publishes `@lokal-app/react-native-core` to GitHub Packages, and pushes.
+It runs the same checks, tags `react-native-core-v<version>`, checks Core at that version is in Lokal's Maven repository (the package ships no Core artifacts; apps take them from there), publishes `@lokal-app/react-native-core` to GitHub Packages, and pushes.
 
-Both take `--dry-run`, which stops before the commit. Never reuse a version: a release on Maven Central can't be changed or removed.
+Both take `--dry-run`, which stops before the commit. Never reuse a version: a published version is never changed or removed, and the Maven repository refuses one it already has.

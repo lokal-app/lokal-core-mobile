@@ -83,7 +83,7 @@ export function sdkPackageDir(appRoot: string, sdk: LokalSdk): string {
 
 /**
  * Every Maven folder the app's Kotlin builds read: each SDK package's `maven/` where it ships one, in the order their
- * plugins ran. Core ships none: it comes from Maven Central. They reach Gradle as one comma-separated property, so a
+ * plugins ran. Core ships none: it comes from Lokal's Maven repository. They reach Gradle as one comma-separated property, so a
  * path can't hold a comma.
  */
 export function mavenRepositories(appRoot: string, sdks: LokalSdk[]): string[] {

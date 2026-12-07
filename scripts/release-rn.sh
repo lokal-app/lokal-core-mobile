@@ -9,7 +9,7 @@
 #    already is.
 # 3. Runs Core's checks: Gradle tests and ABI, then the React Native package's tests.
 # 4. Commits "Release @lokal-app/react-native-core <version>" and tags react-native-core-v<version>.
-# 5. Publishes. The package ships no Core artifacts: apps take Core <version> from Maven Central, so it must be there
+# 5. Publishes. The package ships no Core artifacts: apps take Core <version> from Lokal's Maven repository, so it must be there
 #    (scripts/release-core.sh <version> comes first).
 # 6. Checks the registry has it, then pushes the branch and the tag.
 #
@@ -24,6 +24,7 @@ PACKAGE='@lokal-app/react-native-core'
 REGISTRY='https://npm.pkg.github.com'
 
 repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
+. "$repo_dir/scripts/lokal-maven.sh"
 sdk_dir="$repo_dir/kmp"
 rn_dir="$repo_dir/react-native"
 package_dir="$rn_dir/lokal-core-expo-sdk"
@@ -92,17 +93,17 @@ step "Running Core's checks"
 (cd "$rn_dir" && npm --workspace "$PACKAGE" test > /dev/null) || fail "the React Native package's tests failed; run them in $rn_dir to see why"
 echo "Gradle tests, ABI check and package tests passed."
 
-# The package holds no Core artifacts: an app's build takes Core at this version from Maven Central. Publishing the
-# package first would give apps a version they can't build.
-core_pom="https://repo1.maven.org/maven2/com/lokalapps/sdk/core/core-runtime/$version/core-runtime-$version.pom"
-core_on_central() { curl --silent --fail --head --output /dev/null "$core_pom"; }
-step "Checking Core $version is on Maven Central"
-if core_on_central; then
-    echo "Found core-runtime $version."
+# The package holds no Core artifacts: an app's build takes Core at this version from Lokal's Maven repository.
+# Publishing the package first would give apps a version they can't build.
+core_pom="$(core_pom_url "$version")"
+core_is_published() { curl --silent --fail --head --location --output /dev/null "$core_pom"; }
+step "Checking Core $version is published"
+if core_is_published; then
+    echo "Found core-runtime $version at $MAVEN_REPOSITORY."
 elif $dry_run; then
-    echo "Core $version isn't on Maven Central yet. A release would stop here."
+    echo "Core $version isn't at $MAVEN_REPOSITORY yet. A release would stop here."
 else
-    fail "Core $version isn't on Maven Central ($core_pom). Release Core first: scripts/release-core.sh $version, then wait for it to appear."
+    fail "Core $version isn't published ($core_pom). Release Core first: scripts/release-core.sh $version"
 fi
 
 if $dry_run; then

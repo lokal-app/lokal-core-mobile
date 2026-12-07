@@ -1,13 +1,15 @@
-name: Publish Core to Maven Central
+name: Publish Core
 
-# A core-v<version> tag publishes Core <version> to Maven Central and releases it. scripts/release-core.sh pushes
-# that tag. A release can't be changed or removed afterwards.
+# A core-v<version> tag builds Core <version>, signs it, and attaches it to a release on GitHub as
+# maven-repository.zip: a Maven repository of that one version. scripts/release-core.sh pushes the tag, then asks
+# Lokal's Maven repository (github.com/lokal-app/maven) to take the release. That repository checks every file's
+# signature before it publishes anything, so this workflow needs no permission there.
 #
-# Run by hand (Actions > this workflow > Run workflow), it only uploads: Central checks the files and holds them, to
-# be dropped, or released, in the Central Portal (Publishing > Deployments). Use it to try a change to publishing.
+# Run by hand (Actions > this workflow > Run workflow), on a branch or on a tag, it builds and signs the same archive
+# and keeps it with the run, for a look. Nothing is released or published: only a pushed tag does that.
 #
-# Needs these repository secrets: MAVEN_CENTRAL_USERNAME, MAVEN_CENTRAL_PASSWORD (a Central Portal user token for the
-# com.lokalapps namespace), GPG_SIGNING_KEY (the armored private key), GPG_KEY_ID, GPG_KEY_PASSWORD.
+# Needs these secrets: GPG_SIGNING_KEY (the armored private key), GPG_KEY_ID (the last 8 characters of its ID) and
+# GPG_KEY_PASSWORD. Lokal's Maven repository has the public half, in its keys/ folder.
 on:
   push:
     tags:
@@ -20,7 +22,8 @@ permissions:
   contents: read
 
 jobs:
-  publish:
+  # Builds and signs, with permission to read only: this job runs the project's code and its dependencies'.
+  build:
     # The iOS targets, and their simulator tests, need Xcode.
     runs-on: macos-15
     defaults:
@@ -52,11 +55,75 @@ jobs:
       - name: Test and check the API
         run: ./gradlew test checkKotlinAbi
 
-      - name: Publish
-        run: ./gradlew ${{ github.ref_type == 'tag' && 'publishAndReleaseToMavenCentral' || 'publishToMavenCentral' }} --no-configuration-cache
+      - name: Build and sign the release
+        run: ./gradlew releaseArchive --no-configuration-cache
         env:
-          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
-          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.GPG_KEY_ID }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_KEY_PASSWORD }}
+
+      # Lokal's Maven repository would refuse an unsigned release. This says so here, where the cause is.
+      - name: Check every file is signed
+        run: |
+          files="$(unzip -Z1 build/maven-repository.zip | grep -Ev '/$|\.(asc|md5|sha1|sha256|sha512)$' | sort)"
+          unsigned="$(comm -23 <(echo "$files") <(unzip -Z1 build/maven-repository.zip | grep '\.asc$' | sed 's/\.asc$//' | sort))"
+          echo "$(echo "$files" | wc -l | tr -d ' ') files in the release."
+          if [ -n "$unsigned" ]; then
+            echo "::error::Some files aren't signed. Check the GPG_SIGNING_KEY, GPG_KEY_ID and GPG_KEY_PASSWORD secrets."
+            echo "$unsigned" | head -20
+            exit 1
+          fi
+
+      # For the release job below, and for a look after a run by hand.
+      - name: Keep the archive with this run
+        uses: actions/upload-artifact@v7
+        with:
+          name: maven-repository
+          path: kmp/build/maven-repository.zip
+          if-no-files-found: error
+
+  # Makes the release on GitHub, for a pushed tag only. The one job that may write to the repository, and it runs
+  # none of the project's code: it takes the archive the build job made.
+  release:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch the archive
+        uses: actions/download-artifact@v8
+        with:
+          name: maven-repository
+
+      # A version with a suffix (1.0.0-rc.1) is a pre-release on GitHub, so it isn't shown as the latest.
+      #
+      # gh makes the release as a draft, attaches the archive, then publishes it. Run again after a failure, this
+      # finds what the failed run left. A draft, with its archive or without, is made again: nobody can fetch from a
+      # draft. A published release with its archive is done. A published release can't be changed, so one without
+      # its archive needs a new version.
+      - name: Release on GitHub
+        run: |
+          version="${GITHUB_REF_NAME#core-v}"
+          if existing="$(gh release view "$GITHUB_REF_NAME" --json isDraft,assets --jq '"\(.isDraft) \([.assets[].name] | join(","))"' 2> /dev/null)"; then
+            case "$existing" in
+              true*)
+                echo "Removing the draft an earlier run left."
+                gh release delete "$GITHUB_REF_NAME" --yes ;;
+              *maven-repository.zip*)
+                echo "The release $GITHUB_REF_NAME is published with its archive."
+                exit 0 ;;
+              *)
+                echo "::error::The release $GITHUB_REF_NAME is published without its archive, and a published release can't be changed. Release a new version."
+                exit 1 ;;
+            esac
+          fi
+          flags=()
+          case "$version" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" maven-repository.zip --verify-tag --title "Core $version" \
+            --notes "Lokal Core $version. What changed is in [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md); how to add Core to a build is in the [README](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md)." \
+            "${flags[@]}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # There's no checkout here for gh to read the repository from.
+          GH_REPO: ${{ github.repository }}
