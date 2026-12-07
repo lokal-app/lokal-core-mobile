@@ -128,12 +128,13 @@ run="$(grep -Eo '/actions/runs/[0-9]+' <<< "$started" | grep -Eo '[0-9]+$' | tai
 gh run watch "$run" --repo "$MAVEN_REPOSITORY_SOURCE" --exit-status > /dev/null \
     || fail "the Maven repository didn't take the release: gh run view $run --repo $MAVEN_REPOSITORY_SOURCE --log-failed"
 
-# GitHub Pages serves a new file a little after its deployment finishes.
+# GitHub Pages serves a new file a little after its deployment finishes, and may go on answering "not found" for some
+# minutes where it answered that before. The wait is longer than that.
 step "Checking Core $version can be downloaded"
 tries=0
 until curl --silent --fail --head --location --output /dev/null "$core_pom"; do
     tries=$((tries + 1))
-    [ $tries -lt 40 ] || fail "$core_pom isn't there 10 minutes after the release was added. Look at $MAVEN_REPOSITORY_SOURCE's Actions tab."
+    [ $tries -lt 60 ] || fail "$core_pom isn't there 15 minutes after the release was added. Look at $MAVEN_REPOSITORY_SOURCE's Actions tab."
     sleep 15
 done
 

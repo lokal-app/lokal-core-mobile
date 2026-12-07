@@ -22,12 +22,10 @@ permissions:
   contents: read
 
 jobs:
-  publish:
+  # Builds and signs, with permission to read only: this job runs the project's code and its dependencies'.
+  build:
     # The iOS targets, and their simulator tests, need Xcode.
     runs-on: macos-15
-    permissions:
-      # To make the release on GitHub and attach the archive to it.
-      contents: write
     defaults:
       run:
         working-directory: kmp
@@ -76,13 +74,27 @@ jobs:
             exit 1
           fi
 
+      # For the release job below, and for a look after a run by hand.
       - name: Keep the archive with this run
-        if: github.event_name != 'push'
         uses: actions/upload-artifact@v7
         with:
           name: maven-repository
           path: kmp/build/maven-repository.zip
           if-no-files-found: error
+
+  # Makes the release on GitHub, for a pushed tag only. The one job that may write to the repository, and it runs
+  # none of the project's code: it takes the archive the build job made.
+  release:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch the archive
+        uses: actions/download-artifact@v8
+        with:
+          name: maven-repository
 
       # A version with a suffix (1.0.0-rc.1) is a pre-release on GitHub, so it isn't shown as the latest.
       #
@@ -91,7 +103,6 @@ jobs:
       # draft. A published release with its archive is done. A published release can't be changed, so one without
       # its archive needs a new version.
       - name: Release on GitHub
-        if: github.event_name == 'push'
         run: |
           version="${GITHUB_REF_NAME#core-v}"
           if existing="$(gh release view "$GITHUB_REF_NAME" --json isDraft,assets --jq '"\(.isDraft) \([.assets[].name] | join(","))"' 2> /dev/null)"; then
@@ -109,8 +120,10 @@ jobs:
           fi
           flags=()
           case "$version" in *-*) flags+=(--prerelease) ;; esac
-          gh release create "$GITHUB_REF_NAME" build/maven-repository.zip --verify-tag --title "Core $version" \
+          gh release create "$GITHUB_REF_NAME" maven-repository.zip --verify-tag --title "Core $version" \
             --notes "Lokal Core $version. What changed is in [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md); how to add Core to a build is in the [README](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md)." \
             "${flags[@]}"
         env:
           GH_TOKEN: ${{ github.token }}
+          # There's no checkout here for gh to read the repository from.
+          GH_REPO: ${{ github.repository }}
