@@ -78,17 +78,18 @@ case $status in
 esac
 
 # The release's pull request, as "<number> <OPEN|MERGED|CLOSED> <merged commit, or -> <queued|->", or nothing when there
-# is none. A closed one that didn't merge is passed over: the release can be started again.
+# is none. A closed one that didn't merge is passed over: the release can be started again. So is one from a fork,
+# whose branch anyone can name as they like: the release's pull request is from this repository's own branch.
 release_pull_request() {
     # shellcheck disable=SC2016  # $owner, $name and $head are GraphQL's variables, not the shell's.
     gh api graphql -F owner='{owner}' -F name='{repo}' -f head="$release_branch" -f query='
         query($owner: String!, $name: String!, $head: String!) {
             repository(owner: $owner, name: $name) {
                 pullRequests(headRefName: $head, baseRefName: "main", first: 20, orderBy: { field: CREATED_AT, direction: DESC }) {
-                    nodes { number state mergeCommit { oid } mergeQueueEntry { id } }
+                    nodes { number state isCrossRepository mergeCommit { oid } mergeQueueEntry { id } }
                 }
             }
-        }' --jq '[.data.repository.pullRequests.nodes[] | select(.state != "CLOSED")] | first | select(.)
+        }' --jq '[.data.repository.pullRequests.nodes[] | select(.state != "CLOSED" and (.isCrossRepository | not))] | first | select(.)
             | "\(.number) \(.state) \(.mergeCommit.oid // "-") \(if .mergeQueueEntry then "queued" else "-" end)"'
 }
 
@@ -113,8 +114,13 @@ if ! $dry_run; then
         echo "Pull request #$pull_request for the release is open."
     fi
 fi
+# A tag that's here already is this release's, from a run that stopped after making it, or it's in the way.
 if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
-    [ -n "$release_commit" ] && [ "$(git rev-list -n1 "$tag")" = "$release_commit" ] || fail "tag $tag already exists, and not on this release's merged commit"
+    if $dry_run; then
+        [ "$(git rev-list -n1 "$tag")" = "$(git rev-parse HEAD)" ] || fail "tag $tag already exists on another commit"
+    else
+        [ -n "$release_commit" ] && [ "$(git rev-list -n1 "$tag")" = "$release_commit" ] || fail "tag $tag already exists, and not on this release's merged commit"
+    fi
 fi
 
 if [ -z "${pull_request:-}" ]; then
@@ -140,12 +146,13 @@ if [ -z "${pull_request:-}" ]; then
     [ -n "$(git status --porcelain)" ] || fail "main already has version $version, with no release of it. Pick the next version."
     # A branch of this name is left from a release that stopped before its pull request opened, since no pull request
     # that's open or merged has it. It's made again, here and on GitHub.
+    # Back on main before anything goes to GitHub: if a step after this fails, this can be run again as it is.
     git checkout --quiet -B "$release_branch"
     git add -A
     git commit --quiet -m "Release Core $version"
+    git checkout --quiet main
     git push --quiet origin --delete "$release_branch" 2> /dev/null || true
     git push --quiet origin "$release_branch"
-    git checkout --quiet main
     gh pr create --base main --head "$release_branch" --title "Release Core $version" \
         --body "Sets the version to $version. Made by \`scripts/release-core.sh\`, which tags the merged commit \`$tag\`; the tag starts the release." > /dev/null
     found="$(release_pull_request)" || found=''
@@ -198,6 +205,15 @@ git merge --quiet --ff-only origin/main
 git cat-file -e "$release_commit^{commit}" 2> /dev/null || fail "the merged commit $release_commit isn't on main here"
 # The tag has to be the version it names: publish-core.yml checks the same, and stops if it isn't.
 grep -qx "coreSdkVersion=$version" <(git show "$release_commit:kmp/gradle.properties") || fail "$release_commit doesn't set the version to $version"
+# The API was compared before the pull request opened, and other pull requests may have merged before this one did.
+# What gets tagged is compared again, as it merged: a release can't be taken back.
+checkout="$(mktemp -d)"
+git worktree add --quiet --detach "$checkout/release" "$release_commit"
+api_grew=true
+"$checkout/release/scripts/check-api-since-release.sh" "$version" || api_grew=false
+git worktree remove --force "$checkout/release"
+rmdir "$checkout"
+$api_grew || fail "main lost API before the release merged; see above. $version is on main but isn't tagged or released. Bring the API back through a pull request, then release the next version."
 git rev-parse -q --verify "refs/tags/$tag" > /dev/null || git tag "$tag" "$release_commit"
 git push origin "$tag"
 git branch --quiet -D "$release_branch" 2> /dev/null || true
