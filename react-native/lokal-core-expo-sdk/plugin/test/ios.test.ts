@@ -62,8 +62,8 @@ test("the KMP host reads the Maven folders, then Maven Local, then Lokal's repos
     const local = repositories.indexOf('mavenLocal { content { includeGroupByRegex("com\\\\.lokalapps(\\\\..*)?") } }');
     assert.ok(local >= 0, `${file} ${name}: Maven Local, filtered`);
     assert.ok(repositories.search(readsFolders) < local, `${file} ${name}: Maven folders come before Maven Local`);
-    // Where Core is published: after what's on this computer, and for Lokal's groups only.
-    const lokal = repositories.indexOf('maven { url = java.net.URI("https://lokal-app.github.io/maven"); content { includeGroupByRegex("com\\\\.lokalapps(\\\\..*)?") } }');
+    // Where Core is published: after what's on this computer.
+    const lokal = repositories.indexOf('maven { url = java.net.URI("https://maven.getlokalapp.com") }');
     assert.ok(lokal > local, `${file} ${name}: Lokal's Maven repository comes after Maven Local`);
   }
 });

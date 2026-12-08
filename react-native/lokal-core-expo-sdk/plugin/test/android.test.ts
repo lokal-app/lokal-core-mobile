@@ -68,8 +68,8 @@ test("every Maven folder comes before Maven Local, which is added only when aske
   assert.deepEqual(alone.slice(first + 1, first + 3), [`    ${LOKAL_MAVEN}`, '// @generated end lokal-kmp-repositories']);
 });
 
-test("Lokal's repository answers only for Lokal's groups", () => {
-  assert.equal(LOKAL_MAVEN, "maven { url = uri('https://lokal-app.github.io/maven'); content { includeGroupByRegex 'com\\\\.lokalapps(\\\\..*)?' } }");
+test("Lokal's repository is the one Core is published to", () => {
+  assert.equal(LOKAL_MAVEN, "maven { url = uri('https://maven.getlokalapp.com') }");
 });
 
 test("the app's plugin repositories list every Maven folder, Maven Local when asked, Lokal's repository, then the public ones", () => {
