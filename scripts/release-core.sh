@@ -339,10 +339,15 @@ git push origin "$tag"
 # written down, on GitHub at the commit that merged. One that has moved is someone's, and is left.
 made="$(made_commit)"
 if [ -n "$made" ] && [ "$(git rev-parse -q --verify "refs/heads/$release_branch" || true)" = "$made" ]; then
-    git branch --quiet -D "$release_branch"
+    # Not worth stopping a release for: the tag is pushed, and what's left to do is on GitHub.
+    git branch --quiet -D "$release_branch" 2> /dev/null || echo "Couldn't delete the branch $release_branch here; it's left."
 fi
-if [ "$(git ls-remote origin "refs/heads/$release_branch" 2> /dev/null | cut -f1)" = "$head" ]; then
-    git push --quiet origin --delete "$release_branch" 2> /dev/null || true
+# The lease makes it one step: GitHub deletes the branch only while it's at the commit that merged, and refuses if
+# it has moved since. Nothing is forced over: a commit pushed there a moment ago stays.
+if ! git push --quiet --force-with-lease="refs/heads/$release_branch:$head" origin ":refs/heads/$release_branch" 2> /dev/null; then
+    if [ -n "$(git ls-remote origin "refs/heads/$release_branch" 2> /dev/null)" ]; then
+        echo "The branch $release_branch on GitHub has moved since the release merged; it's left."
+    fi
 fi
 git config --local --unset "lokal-release.$tag.commit" 2> /dev/null || true
 
