@@ -4,7 +4,7 @@
 #   scripts/release-core.sh <version> [--dry-run]
 #
 # 1. Checks the git tree is clean and the repository doesn't have <version>. Checks Core's public API only grew since
-#    the last release, unless <version> starts a new line (scripts/check-api-since-release.sh).
+#    the last final release, unless <version> starts a new line (scripts/check-api-since-release.sh).
 # 2. Sets <version> everywhere Core keeps it (scripts/set-version.sh).
 # 3. Runs Core's checks: Gradle tests and ABI, then the React Native package's tests.
 # 4. Commits "Release Core <version>" on the branch release/core-v<version>, opens a pull request for it and puts it in
@@ -151,7 +151,7 @@ enqueue() {
         -f query='mutation($id: ID!, $head: GitObjectID!) { enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $head }) { mergeQueueEntry { id } } }'
 }
 
-# The last release's tag is what the API is compared with. Without it here, the comparison passes for want of one.
+# The last final release's tag is what the API is compared with. Without it here, the comparison passes for want of one.
 git fetch --quiet origin 'refs/tags/core-v*:refs/tags/core-v*' 'refs/tags/react-native-core-v*:refs/tags/react-native-core-v*' \
     || fail "can't fetch the release tags from GitHub, or one here differs from GitHub's"
 
@@ -177,8 +177,8 @@ if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
 fi
 
 if [ -z "${pull_request:-}" ]; then
-    step "Comparing Core's API with the last release"
-    "$repo_dir/scripts/check-api-since-release.sh" "$version" || fail "Core's API lost lines since the last release; see above"
+    step "Comparing Core's API with the last final release"
+    "$repo_dir/scripts/check-api-since-release.sh" "$version" || fail "Core's API lost lines since the last final release; see above"
 
     step "Setting the version to $version"
     "$repo_dir/scripts/set-version.sh" "$version"

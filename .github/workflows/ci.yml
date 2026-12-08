@@ -1,6 +1,6 @@
 name: CI
 
-# All of Core's tests with the API check, and the React Native package's tests. They run when a pull request is
+# All of Core's tests with the API checks, and the React Native package's tests. They run when a pull request is
 # merged: main's merge queue runs them on main with the change applied, and merges only if they pass. They also run on
 # every push to main, and can be started by hand on any branch to get an answer before merging.
 #
@@ -32,8 +32,24 @@ jobs:
       run:
         working-directory: kmp
     steps:
+      # With the whole history and its tags: the step below finds the last final release by its tag.
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Within a major version Core's API only grows, and SDKs are built on that. checkKotlinAbi, below, checks the
+      # API files match the code, so a change that takes API away and updates its file passes it. This compares the
+      # files with the last final release's, and fails such a change here, where it's one pull request to put right.
+      # Until 1.0.0 is out there is none, and the API may still change.
+      # A change that's meant to break the API sets the version to the next major in the same pull request.
+      - name: Check the API only grew since the last final release
+        working-directory: .
+        run: |
+          # A checkout without its tags would pass for want of a release to compare with, and say nothing.
+          git describe --tags --abbrev=0 --match 'core-v*' HEAD > /dev/null \
+            || { echo "::error::No release tag is in this checkout, so the last final release can't be found."; exit 1; }
+          scripts/check-api-since-release.sh "$(sed -n 's/^coreSdkVersion=//p' kmp/gradle.properties)"
 
       - name: Set up Java 21
         uses: actions/setup-java@v6

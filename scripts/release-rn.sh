@@ -4,7 +4,7 @@
 #   scripts/release-rn.sh <version> [--dry-run]
 #
 # 1. Checks the git tree is clean, gh can publish packages, and <version> isn't published yet. Checks Core's public API
-#    only grew since the last release, unless <version> starts a new line (scripts/check-api-since-release.sh).
+#    only grew since the last final release, unless <version> starts a new line (scripts/check-api-since-release.sh).
 # 2. Sets <version> everywhere Core keeps it (scripts/set-version.sh). After scripts/release-core.sh <version>, it
 #    already is.
 # 3. Runs Core's checks: Gradle tests and ABI, then the React Native package's tests.
@@ -81,8 +81,8 @@ if git rev-parse -q --verify "refs/tags/$tag" > /dev/null && [ "$(git rev-list -
     fail "tag $tag already exists on another commit"
 fi
 
-step "Comparing Core's API with the last release"
-"$repo_dir/scripts/check-api-since-release.sh" "$version" || fail "Core's API lost lines since the last release; see above"
+step "Comparing Core's API with the last final release"
+"$repo_dir/scripts/check-api-since-release.sh" "$version" || fail "Core's API lost lines since the last final release; see above"
 
 step "Setting the version to $version"
 "$repo_dir/scripts/set-version.sh" "$version"
