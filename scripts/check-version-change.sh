@@ -56,7 +56,21 @@ check() {
     old="$(version_at "$from")"
     new="$(version_at "$to")"
     # A commit from before the version was kept here has none: nothing to compare.
-    [ -n "$old" ] && [ -n "$new" ] || return 0
+    [ -n "$old" ] || return 0
+    if [ -z "$new" ]; then
+        cat <<MESSAGE
+This change takes Core's version, $old, out of kmp/gradle.properties.
+
+Why this fails
+  That file's coreSdkVersion line is where the version is kept: the build, the release scripts and these checks
+  read it there.
+
+How to pass
+  Put the line back as it was:
+      coreSdkVersion=$old
+MESSAGE
+        return 1
+    fi
     [ "$old" != "$new" ] || return 0
 
     if [[ $new == *-dev ]]; then
