@@ -42,6 +42,10 @@ git rev-parse -q --verify "$base^{commit}" > /dev/null || { echo "check-version-
 version_at() {
     { git show "$1:kmp/gradle.properties" 2> /dev/null || true; } | sed -n 's/^coreSdkVersion=//p'
 }
+# The coreSdkVersion lines a commit has, as they are. An empty one counts: it's the last that the build takes.
+entries_at() {
+    { git show "$1:kmp/gradle.properties" 2> /dev/null || true; } | grep '^coreSdkVersion=' || true
+}
 line_of() {
     [[ $1 =~ ^([0-9]+)\.([0-9]+)\. ]]
     if [ "${BASH_REMATCH[1]}" = 0 ]; then echo "0.${BASH_REMATCH[2]}"; else echo "${BASH_REMATCH[1]}"; fi
@@ -57,7 +61,7 @@ next_line_version() {
 
 # Checks the change <from>..<to>. Says what's wrong and returns 1, or returns 0.
 check() {
-    local from=$1 to=$2 old new others placeholder released tag tagged file stray
+    local from=$1 to=$2 old new entries others placeholder released tag tagged file stray
     old="$(version_at "$from")"
     new="$(version_at "$to")"
     # A commit from before the version was kept here has none: nothing to compare.
@@ -76,13 +80,17 @@ How to pass
 MESSAGE
         return 1
     fi
-    [ "$old" != "$new" ] || return 0
+    # Unchanged, with the lines it had: a second line, even an empty one after the first, is a change.
+    entries="$(entries_at "$to" | grep -c '' || true)"
+    if [ "$old" = "$new" ] && { [ "$entries" = 1 ] || [ "$(entries_at "$from")" = "$(entries_at "$to")" ]; }; then
+        return 0
+    fi
     # One line, and a version: the checks below, and everything that reads the file, take it for one.
-    if ! is_version "$new"; then
+    if [ "$entries" != 1 ] || ! is_version "$new"; then
         cat <<MESSAGE
 This change leaves kmp/gradle.properties with this for Core's version:
 
-$(sed 's/^/  coreSdkVersion=/' <<< "$new")
+$(entries_at "$to" | sed 's/^/  /')
 
 Why this fails
   The version is one coreSdkVersion line holding one version, such as 1.2.0 or 1.2.0-rc.1. With two lines, the
