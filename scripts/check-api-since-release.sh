@@ -106,9 +106,9 @@ if [ -n "$removed" ] && [ "$(line_of "$version")" = "$(line_of "$previous")" ]; 
     cat <<MESSAGE
 
 Why this fails
-  Core $(line_of "$previous").x only adds to its API. SDKs built on Core $previous, such as Calling and Payment, may
-  call what was removed, and Core's host plugins would still let an app pair them with this Core: the app would
-  fail when the SDK calls it. A changed line counts as removed, because the old form is gone.
+  Core $(line_of "$previous").x only adds to its API. SDKs built on Core $previous may call what was removed, and
+  Core's host plugins would still let an app pair them with this Core: the app would fail when the SDK calls it.
+  A changed line counts as removed, because the old form is gone.
 
 How to pass: choose one
   1. You didn't mean to remove it:
