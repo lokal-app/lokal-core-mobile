@@ -39,17 +39,19 @@ CI holds a change to that. It compares the files with those of the last final re
 
 ### Replacing something
 
-Keep the old thing working, marked `@Deprecated`, and add the new one beside it. Nothing was removed, so the change goes into the next minor version.
+Keep the old thing working, marked as deprecated, and add the new one beside it: `@Deprecated` in Kotlin, a `/** @deprecated */` comment in the React Native package's TypeScript. Nothing was removed, so the change goes into the next minor version.
 
 ### Breaking the API on purpose
 
-That's a maintainer's decision. The change says so by setting Core's version to the next major's placeholder, in the same pull request:
+Before the first final release, 1.0.0, there's nothing to do: the API may change, and CI refuses a placeholder, which would only get in the way of releasing 1.0.0.
+
+After it, that's a maintainer's decision. The change says so by setting Core's version to the next major's placeholder, in the same pull request. With `main` at any 1.x version, that's:
 
 ```sh
 scripts/set-version.sh 2.0.0-dev
 ```
 
-A `-dev` version only means "the next release is a major one, and the API may break". It's never released: the release sets a real 2.x version over it.
+With `main` at a 2.x version it's `3.0.0-dev`, and so on: CI's message has the one that applies. A `-dev` version only means "the next release is a major one, and the API may break". It's never released: the release sets a real version of that major over it.
 
 ### The version
 

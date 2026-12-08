@@ -10,6 +10,7 @@
 # - A change that means to break the API sets the next line's placeholder, 2.0.0-dev after any 1.x, in the same pull
 #   request. It says the next release is a major one, which is what lets the change past the API check
 #   (scripts/check-api-since-release.sh). A placeholder is never released: the release sets a real 2.x over it.
+#   Before the first final release there's no API to break yet, and no placeholder.
 #
 # Anything else fails here, with what to do about it. <base> is the commit main was at: the change is <base>..HEAD,
 # taken as one. With --each-commit every commit since <base> is taken by itself, for a push that brought several
@@ -75,6 +76,28 @@ MESSAGE
             return 1
         fi
         placeholder="$(next_line_version "$old")-dev"
+        # A placeholder lets a change break the API of a final release. Before there's one, the API may change as
+        # it is, and a placeholder would only keep the first final release from being made: from a main at
+        # 2.0.0-dev, 1.0.0 can't be released.
+        if ! git describe --tags --abbrev=0 --match 'core-v*' --match 'react-native-core-v*' \
+            --exclude 'core-v*-*' --exclude 'react-native-core-v*-*' "$to" > /dev/null 2>&1; then
+            cat <<MESSAGE
+This change sets Core's version from $old to $new.
+
+Why this fails
+  A -dev version is the placeholder a change sets to break the API of a final release. Core has no final release
+  yet, so its API may still change without one, and from a main at $new the first final release couldn't be
+  made.
+
+How to pass
+  Leave the version as it is:
+      scripts/set-version.sh $old
+  The change itself needs nothing more.
+
+More: "The public API" in CONTRIBUTING.md.
+MESSAGE
+            return 1
+        fi
         [ "$new" != "$placeholder" ] || return 0
         cat <<MESSAGE
 This change sets Core's version from $old to $new.
