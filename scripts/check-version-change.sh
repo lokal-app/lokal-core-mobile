@@ -10,7 +10,8 @@
 # - A change that means to break the API sets the next line's placeholder, 2.0.0-dev after any 1.x, in the same pull
 #   request. It says the next release is a major one, which is what lets the change past the API check
 #   (scripts/check-api-since-release.sh). A placeholder is never released: the release sets a real 2.x over it.
-#   Before the first final release there's no API to break yet, and no placeholder.
+#   Until the line main is on has a final release (before 1.0.0, and again before 2.0.0) there's no API to break
+#   yet, and no placeholder.
 #
 # Anything else fails here, with what to do about it. <base> is the commit main was at: the change is <base>..HEAD,
 # taken as one. With --each-commit every commit since <base> is taken by itself, for a push that brought several
@@ -52,7 +53,7 @@ next_line_version() {
 
 # Checks the change <from>..<to>. Says what's wrong and returns 1, or returns 0.
 check() {
-    local from=$1 to=$2 old new others placeholder file stray
+    local from=$1 to=$2 old new others placeholder released file stray
     old="$(version_at "$from")"
     new="$(version_at "$to")"
     # A commit from before the version was kept here has none: nothing to compare.
@@ -68,6 +69,23 @@ Why this fails
 How to pass
   Put the line back as it was:
       coreSdkVersion=$old
+MESSAGE
+        return 1
+    fi
+    # One line, and a version: the checks below, and everything that reads the file, take it for one.
+    if [ "$(grep -c . <<< "$new")" != 1 ] || ! [[ $new =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+        cat <<MESSAGE
+This change leaves kmp/gradle.properties with this for Core's version:
+
+$(sed 's/^/  coreSdkVersion=/' <<< "$new")
+
+Why this fails
+  The version is one coreSdkVersion line holding one version, such as 1.2.0 or 1.2.0-rc.1. With two lines, the
+  build takes the last, and these checks can't tell which is meant.
+
+How to pass
+  Leave one line, as it was:
+      coreSdkVersion=$(sed -n '1p' <<< "$old")
 MESSAGE
         return 1
     fi
@@ -90,18 +108,24 @@ MESSAGE
             return 1
         fi
         placeholder="$(next_line_version "$old")-dev"
-        # A placeholder lets a change break the API of a final release. Before there's one, the API may change as
-        # it is, and a placeholder would only keep the first final release from being made: from a main at
-        # 2.0.0-dev, 1.0.0 can't be released.
-        if ! git describe --tags --abbrev=0 --match 'core-v*' --match 'react-native-core-v*' \
-            --exclude 'core-v*-*' --exclude 'react-native-core-v*-*' "$to" > /dev/null 2>&1; then
+        # A placeholder lets a change break the API of a final release of the line main is on. Before that line has
+        # one (at 1.0.0-rc.1, and again at 2.0.0-rc.1) its API may change as it is, and the next line's placeholder
+        # would only keep that final release from being made: from a main at 2.0.0-dev, 1.0.0 can't be released.
+        # A final version on main is a final release, or one being made: its tag comes after its commit merges.
+        released=$old
+        if [[ $old == *-* ]]; then
+            released="$(git describe --tags --abbrev=0 --match 'core-v*' --match 'react-native-core-v*' \
+                --exclude 'core-v*-*' --exclude 'react-native-core-v*-*' "$to" 2> /dev/null || true)"
+            released=${released##*core-v}
+        fi
+        if [ -z "$released" ] || [ "$(line_of "$released")" != "$(line_of "$old")" ]; then
             cat <<MESSAGE
 This change sets Core's version from $old to $new.
 
 Why this fails
-  A -dev version is the placeholder a change sets to break the API of a final release. Core has no final release
-  yet, so its API may still change without one, and from a main at $new the first final release couldn't be
-  made.
+  A -dev version is the placeholder a change sets to break the API of a final release. main is at $old, and no
+  final release of the $(line_of "$old").x line is tagged before this commit: until ${old%%-*} is out, that line's API may
+  change without a placeholder, and the next line's would keep ${old%%-*} from being released.
 
 How to pass
   Leave the version as it is:

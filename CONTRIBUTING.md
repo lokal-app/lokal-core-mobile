@@ -51,7 +51,7 @@ After it, that's a maintainer's decision. The change says so by setting Core's v
 scripts/set-version.sh 2.0.0-dev
 ```
 
-With `main` at a 2.x version it's `3.0.0-dev`, and so on: CI's message has the one that applies. A `-dev` version only means "the next release is a major one, and the API may break". It's never released: the release sets a real version of that major over it.
+Once 2.0.0 is out it's `3.0.0-dev`, and so on: CI's message has the one that applies. Between a placeholder and that major's final release (at `2.0.0-rc.1`, say) it's as before 1.0.0: the API may change, and CI refuses a placeholder. A `-dev` version only means "the next release is a major one, and the API may break". It's never released: the release sets a real version of that major over it.
 
 ### The version
 
