@@ -3,8 +3,9 @@
 #
 #   scripts/release-core.sh <version> [--dry-run]
 #
-# 1. Checks the git tree is clean and the repository doesn't have <version>. Checks Core's public API only grew since
-#    the last release, unless <version> starts a new line (scripts/check-api-since-release.sh).
+# 1. Checks the git tree is clean and the repository doesn't have <version>, which can't be a -dev placeholder, and is
+#    of the line main's placeholder names when main has one. Checks Core's public API only grew since
+#    the last final release, unless <version> starts a new line (scripts/check-api-since-release.sh).
 # 2. Sets <version> everywhere Core keeps it (scripts/set-version.sh).
 # 3. Runs Core's checks: Gradle tests and ABI, then the React Native package's tests.
 # 4. Commits "Release Core <version>" on the branch release/core-v<version>, opens a pull request for it and puts it in
@@ -55,6 +56,11 @@ for arg in "$@"; do
 done
 [ -n "$version" ] || fail "usage: scripts/release-core.sh <version> [--dry-run]"
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || fail "\"$version\" is not a version like 1.2.3 or 1.2.3-rc.1"
+# A -dev version is the placeholder a change that breaks the API sets (scripts/check-version-change.sh). It says the
+# next release is a major one, and isn't one itself.
+if [[ $version == *-dev ]]; then
+    fail "$version is a placeholder and can't be released. It only says that the next release is a major one. Release a real version of that line, for example: scripts/release-core.sh ${version%-dev}-rc.1"
+fi
 tag="core-v$version"
 release_branch="release/$tag"
 core_pom="$(core_pom_url "$version")"
@@ -75,6 +81,10 @@ if ! $dry_run; then
     [ "$(printf '%s\n' "$MIN_GH_VERSION" "$gh_version" | sort -V | head -1)" = "$MIN_GH_VERSION" ] \
         || fail "gh $MIN_GH_VERSION or later is needed; this is gh ${gh_version:-of an unknown version}. Update it: brew upgrade gh"
 fi
+line_of() {
+    [[ $1 =~ ^([0-9]+)\.([0-9]+)\. ]]
+    if [ "${BASH_REMATCH[1]}" = 0 ]; then echo "0.${BASH_REMATCH[2]}"; else echo "${BASH_REMATCH[1]}"; fi
+}
 # 200: published. 404: not published. Anything else: the repository can't be read, so nothing is known.
 status="$(curl --silent --head --location --output /dev/null --write-out '%{http_code}' "$core_pom" || true)"
 case $status in
@@ -151,7 +161,7 @@ enqueue() {
         -f query='mutation($id: ID!, $head: GitObjectID!) { enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $head }) { mergeQueueEntry { id } } }'
 }
 
-# The last release's tag is what the API is compared with. Without it here, the comparison passes for want of one.
+# The last final release's tag is what the API is compared with. Without it here, the comparison passes for want of one.
 git fetch --quiet origin 'refs/tags/core-v*:refs/tags/core-v*' 'refs/tags/react-native-core-v*:refs/tags/react-native-core-v*' \
     || fail "can't fetch the release tags from GitHub, or one here differs from GitHub's"
 
@@ -177,8 +187,16 @@ if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
 fi
 
 if [ -z "${pull_request:-}" ]; then
-    step "Comparing Core's API with the last release"
-    "$repo_dir/scripts/check-api-since-release.sh" "$version" || fail "Core's API lost lines since the last release; see above"
+    # main at a placeholder has had its API broken since the line before: what's released from it is on the new
+    # line. For a release that's starting: one whose pull request is open or merged was held to this when it started,
+    # and main may have gone on to the next placeholder since.
+    on_main="$(sed -n 's/^coreSdkVersion=//p' kmp/gradle.properties)"
+    if [[ $on_main == *-dev ]] && [ "$(line_of "$version")" != "$(line_of "$on_main")" ]; then
+        fail "main is at $on_main, so its API may have broken since the line before, and $version can't be released from it. Release a version of the $(line_of "$on_main").x line, for example: scripts/release-core.sh ${on_main%-dev}-rc.1"
+    fi
+
+    step "Comparing Core's API with the last final release"
+    "$repo_dir/scripts/check-api-since-release.sh" "$version" || fail "Core's API lost lines since the last final release; see above"
 
     step "Setting the version to $version"
     "$repo_dir/scripts/set-version.sh" "$version"
@@ -196,7 +214,7 @@ if [ -z "${pull_request:-}" ]; then
     fi
 
     step "Opening the release's pull request"
-    [ -n "$(git status --porcelain)" ] || fail "main already has version $version, with no release of it. Pick the next version."
+    [ -n "$(git status --porcelain)" ] || fail "main already has version $version, with no release of it, so there's nothing for a release to set. A version is set by releasing it: scripts/check-version-change.sh keeps a pull request from setting one. Release another version, or put main's back through a pull request first."
     # A branch of this name, here or on GitHub, is this script's to use only at the commit an earlier run wrote down.
     made="$(made_commit)"
     here="$(git rev-parse -q --verify "refs/heads/$release_branch" || true)"
