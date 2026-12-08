@@ -67,15 +67,6 @@ core_pom="$(core_pom_url "$version")"
 
 step "Checking Core $version"
 cd "$repo_dir"
-# main at a placeholder has had its API broken since the line before: what's released from it is on the new line.
-line_of() {
-    [[ $1 =~ ^([0-9]+)\.([0-9]+)\. ]]
-    if [ "${BASH_REMATCH[1]}" = 0 ]; then echo "0.${BASH_REMATCH[2]}"; else echo "${BASH_REMATCH[1]}"; fi
-}
-on_main="$(sed -n 's/^coreSdkVersion=//p' kmp/gradle.properties)"
-if [[ $on_main == *-dev ]] && [ "$(line_of "$version")" != "$(line_of "$on_main")" ]; then
-    fail "main is at $on_main, so its API may have broken since the line before, and $version can't be released from it. Release a version of the $(line_of "$on_main").x line, for example: scripts/release-core.sh ${on_main%-dev}-rc.1"
-fi
 branch="$(git symbolic-ref --short HEAD)" || fail "check out a branch first"
 if ! $dry_run; then
     [ -z "$(git status --porcelain)" ] || fail "commit or stash your changes first; the release must match a commit"
@@ -89,6 +80,16 @@ if ! $dry_run; then
     gh_version="$(gh --version | sed -n '1s/^gh version \([0-9.]*\).*/\1/p')"
     [ "$(printf '%s\n' "$MIN_GH_VERSION" "$gh_version" | sort -V | head -1)" = "$MIN_GH_VERSION" ] \
         || fail "gh $MIN_GH_VERSION or later is needed; this is gh ${gh_version:-of an unknown version}. Update it: brew upgrade gh"
+fi
+# main at a placeholder has had its API broken since the line before: what's released from it is on the new line.
+# Read here, once main is what GitHub has.
+line_of() {
+    [[ $1 =~ ^([0-9]+)\.([0-9]+)\. ]]
+    if [ "${BASH_REMATCH[1]}" = 0 ]; then echo "0.${BASH_REMATCH[2]}"; else echo "${BASH_REMATCH[1]}"; fi
+}
+on_main="$(sed -n 's/^coreSdkVersion=//p' kmp/gradle.properties)"
+if [[ $on_main == *-dev ]] && [ "$(line_of "$version")" != "$(line_of "$on_main")" ]; then
+    fail "main is at $on_main, so its API may have broken since the line before, and $version can't be released from it. Release a version of the $(line_of "$on_main").x line, for example: scripts/release-core.sh ${on_main%-dev}-rc.1"
 fi
 # 200: published. 404: not published. Anything else: the repository can't be read, so nothing is known.
 status="$(curl --silent --head --location --output /dev/null --write-out '%{http_code}' "$core_pom" || true)"

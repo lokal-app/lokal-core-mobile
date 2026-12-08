@@ -73,10 +73,11 @@ jobs:
           }
           git describe --tags --abbrev=0 --match 'core-v*' HEAD > /dev/null 2>&1 || report no_tags
 
-          # A push can bring several pull requests, each of which is taken by itself. Run by hand on a branch, the
-          # change is everything the branch has that main doesn't.
+          # The queue's branch, and a push, can hold several pull requests, one commit each as they're squashed:
+          # each is taken by itself. Run by hand on a branch, the change is everything the branch has that main
+          # doesn't.
           case "$GITHUB_EVENT_NAME" in
-            merge_group) report scripts/check-version-change.sh "$QUEUE_BASE" ;;
+            merge_group) report scripts/check-version-change.sh "$QUEUE_BASE" --each-commit ;;
             push) report scripts/check-version-change.sh "$PUSH_BEFORE" --each-commit ;;
             *) report scripts/check-version-change.sh "$(git merge-base origin/main HEAD)" ;;
           esac

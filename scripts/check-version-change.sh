@@ -50,7 +50,7 @@ next_line_version() {
 
 # Checks the change <from>..<to>. Says what's wrong and returns 1, or returns 0.
 check() {
-    local from=$1 to=$2 old new others placeholder
+    local from=$1 to=$2 old new others placeholder file stray
     old="$(version_at "$from")"
     new="$(version_at "$to")"
     # A commit from before the version was kept here has none: nothing to compare.
@@ -108,10 +108,21 @@ MESSAGE
         return 1
     fi
 
-    # Only a release sets a real version, and a release changes nothing else.
+    # Only a release sets a real version, and a release changes nothing else: no other file, and in the files that
+    # keep the version, no line but the ones that have it. A line that went had the old version, and a line that
+    # came has the new one.
     others="$(git diff --name-only "$from" "$to" | grep -vxF "$(printf '%s\n' "${VERSION_FILES[@]}")" || true)"
+    for file in "${VERSION_FILES[@]}"; do
+        stray="$(git diff --unified=0 "$from" "$to" -- "$file" | awk -v old="$old" -v new="$new" '
+            /^(---|\+\+\+) / { next }
+            /^-/ { if (index($0, old) == 0) print }
+            /^\+/ { if (index($0, new) == 0) print }
+        ')"
+        [ -z "$stray" ] || others="${others:+$others
+}$file, in lines that aren't the version's"
+    done
     [ -n "$others" ] || return 0
-    echo "This change sets Core's version from $old to $new, and also changes $(grep -c . <<< "$others") other file(s):"
+    echo "This change sets Core's version from $old to $new, and also changes $(grep -c . <<< "$others") other thing(s):"
     echo
     sed 's/^/  /' <<< "$others" | sed -n '1,10p'
     [ "$(grep -c . <<< "$others")" -le 10 ] || echo "  ... and $(($(grep -c . <<< "$others") - 10)) more"
