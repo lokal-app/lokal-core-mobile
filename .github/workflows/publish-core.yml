@@ -51,6 +51,13 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME is on a commit whose coreSdkVersion is $version. Release with scripts/release-core.sh."
             exit 1
           fi
+          # A -dev version is a placeholder for the next major release, and never a release itself.
+          case "$version" in
+            *-dev)
+              echo "::error::$version is a placeholder and can't be released. Release a real version with scripts/release-core.sh."
+              exit 1
+              ;;
+          esac
 
       - name: Test and check the API
         run: ./gradlew test checkKotlinAbi

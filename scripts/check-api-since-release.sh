@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks Core's public API against the last final release.
 #
-#   scripts/check-api-since-release.sh <version>
+#   scripts/check-api-since-release.sh <version> [--merging]
 #
 # Within a line (0.<minor> before 1.0, the major version after) Core only adds API: an SDK built on an earlier release
 # of the line runs on a later one, and Core's host plugins let apps pair them on that promise. This compares the API
@@ -15,16 +15,24 @@
 # still be put right, until the version is final. So SDKs are released on final versions of Core only. The host
 # plugins count a pre-release as part of its line, and would pair an SDK built on one with a later Core unchecked.
 #
-# scripts/release-core.sh and scripts/release-rn.sh run it before they change anything. CI runs it on every change
-# to main (.github/workflows/ci.yml), with the version main has, so a pull request that takes API away fails there
-# and not at the next release.
+# A release that adds API isn't a patch: after 1.0.0, what gains a line is 1.1.0, not 1.0.1. That's checked for
+# <version> too, unless --merging is given.
+#
+# scripts/release-core.sh and scripts/release-rn.sh run it, for the version being released, before they change
+# anything. CI runs it with --merging on every change to main (.github/workflows/ci.yml), for the version main has:
+# a change that takes API away fails there, and not at the next release, unless it sets the version to the next
+# line's placeholder (2.0.0-dev), which says the break is meant. What a change adds is no concern there, since the
+# version it will be released as isn't chosen yet.
 set -euo pipefail
 
 repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo_dir"
 
 version=${1:-}
-[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "usage: scripts/check-api-since-release.sh <version>" >&2; exit 2; }
+merging=false
+[ "${2:-}" != --merging ] || merging=true
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] && { [ $# -le 1 ] || { $merging && [ $# -eq 2 ]; }; } \
+    || { echo "usage: scripts/check-api-since-release.sh <version> [--merging]" >&2; exit 2; }
 
 line_of() {
     [[ $1 =~ ^([0-9]+)\.([0-9]+)\. ]]
@@ -33,6 +41,15 @@ line_of() {
 next_line_version() {
     [[ $1 =~ ^([0-9]+)\.([0-9]+)\. ]]
     if [ "${BASH_REMATCH[1]}" = 0 ]; then echo "0.$((BASH_REMATCH[2] + 1)).0"; else echo "$((BASH_REMATCH[1] + 1)).0.0"; fi
+}
+# 1.4 for 1.4.2 and for 1.4.0-rc.1: what a patch release keeps.
+minor_of() {
+    [[ $1 =~ ^([0-9]+\.[0-9]+)\. ]]
+    echo "${BASH_REMATCH[1]}"
+}
+next_minor_version() {
+    [[ $1 =~ ^([0-9]+)\.([0-9]+)\. ]]
+    echo "${BASH_REMATCH[1]}.$((BASH_REMATCH[2] + 1)).0"
 }
 
 # The release being made may already be tagged on HEAD, when an earlier run stopped after tagging: that tag isn't the
@@ -53,31 +70,85 @@ if ! previous_tag="$(git describe --tags --abbrev=0 --match 'core-v*' --match 'r
 fi
 previous=${previous_tag##*core-v}
 
-# Every line the dumps lost since then, as "<file>: <line>". Comments and blank lines aren't API.
+# Every line the dumps lost since then, and every line they gained, as "<file>: <line>". Comments and blank lines
+# aren't API.
 # Releases up to 0.1.0-alpha.4 kept the two folders as LokalCoreSDK/ and LokalCoreSDKReactNative/. Their paths are
-# listed too, and -M pairs each old dump with its renamed one, so a tag from before the rename still compares line by line
-# (1%: a dump that changed a lot since must still pair with itself, not count as wholly removed).
-removed="$(git diff --unified=0 -M1% "$previous_tag" -- ':(glob)kmp/**/api/**' ':(exclude)kmp/integration-tests/**' \
-    ':(glob)react-native/lokal-core-expo-sdk/api/**' \
-    ':(glob)LokalCoreSDK/**/api/**' ':(exclude)LokalCoreSDK/integration-tests/**' \
-    ':(glob)LokalCoreSDKReactNative/lokal-core-expo-sdk/api/**' | awk '
-    /^diff --git / { file = $4; sub(/^b\//, "", file); next }
-    /^(---|\+\+\+) / { next }
-    /^-/ { line = substr($0, 2); if (line ~ /^[[:space:]]*(\/\/.*)?$/) next; sub(/^[[:space:]]+/, "", line); print file ": " line }
-')"
+# listed too, and -M pairs each old dump with its renamed one, so a tag from before the rename still compares line by
+# line (1%: a dump that changed a lot since must still pair with itself, not count as wholly removed).
+changed() {
+    git diff --unified=0 -M1% "$previous_tag" -- ':(glob)kmp/**/api/**' ':(exclude)kmp/integration-tests/**' \
+        ':(glob)react-native/lokal-core-expo-sdk/api/**' \
+        ':(glob)LokalCoreSDK/**/api/**' ':(exclude)LokalCoreSDK/integration-tests/**' \
+        ':(glob)LokalCoreSDKReactNative/lokal-core-expo-sdk/api/**' | awk -v sign="$1" '
+        /^diff --git / { file = $4; sub(/^b\//, "", file); next }
+        /^(---|\+\+\+) / { next }
+        substr($0, 1, 1) == sign {
+            line = substr($0, 2)
+            if (line ~ /^[[:space:]]*(\/\/.*)?$/) next
+            sub(/^[[:space:]]+/, "", line)
+            print file ": " line
+        }
+    '
+}
+removed="$(changed -)"
+added="$(changed +)"
+count() { grep -c . <<< "$1" || true; }
+# Up to twenty of them: a release can add hundreds.
+listed() {
+    sed 's/^/  /' <<< "$1" | sed -n '1,20p'
+    [ "$(count "$1")" -le 20 ] || echo "  ... and $(($(count "$1") - 20)) more"
+}
 
-if [ -z "$removed" ]; then
-    echo "Core's API only grew since $previous, the last final release, so SDKs built on it run on $version."
-    exit 0
-fi
+if [ -n "$removed" ] && [ "$(line_of "$version")" = "$(line_of "$previous")" ]; then
+    echo "Core's public API lost $(count "$removed") line(s) since $previous, the last final release:"
+    echo
+    listed "$removed"
+    cat <<MESSAGE
 
-echo "Core's API lost these lines since $previous (removed, or changed and shown as removed):"
-sed 's/^/  /' <<< "$removed"
-echo
-if [ "$(line_of "$version")" = "$(line_of "$previous")" ]; then
-    echo "SDKs built on Core $previous may call what's gone, and $version is on the same line ($(line_of "$version")), so Core's host plugins" >&2
-    echo "would let apps pair them, and the app would fail when the SDK calls it. Keep the API, or release on a new line:" >&2
-    echo "$(next_line_version "$previous") or later." >&2
+Why this fails
+  Core $(line_of "$previous").x only adds to its API. SDKs built on Core $previous, such as Calling and Payment, may
+  call what was removed, and Core's host plugins would still let an app pair them with this Core: the app would
+  fail when the SDK calls it. A changed line counts as removed, because the old form is gone.
+
+How to pass: choose one
+  1. You didn't mean to remove it:
+     put it back. To rename or replace something, keep the old one, marked @Deprecated, and add the new one
+     beside it.
+  2. You mean to break the API:
+     in the same pull request, run
+         scripts/set-version.sh $(next_line_version "$previous")-dev
+     That says the next release is a major one: $(next_line_version "$previous"), or a pre-release of it. It's a maintainer's
+     decision.
+
+More: "The public API" in CONTRIBUTING.md.
+MESSAGE
     exit 1
 fi
-echo "$version starts the $(line_of "$version") line, so that's allowed: Core's host plugins stop apps that pair it with SDKs built on the $(line_of "$previous") line."
+
+# A patch release keeps the API as it was: it's the one an app takes without a second thought.
+if ! $merging && [ -n "$added" ] && [[ $previous != 0.* ]] && [ "$(minor_of "$version")" = "$(minor_of "$previous")" ]; then
+    echo "Core's public API gained $(count "$added") line(s) since $previous, the last final release:"
+    echo
+    listed "$added"
+    cat <<MESSAGE
+
+Why this fails
+  $version would be a patch release of $(minor_of "$previous"), and a patch release doesn't change the API. A release that
+  adds to it is a minor one.
+
+How to pass
+  Release the next minor version, or a pre-release of it:
+      scripts/release-core.sh $(next_minor_version "$previous")
+
+More: "The public API" in CONTRIBUTING.md.
+MESSAGE
+    exit 1
+fi
+
+if [ -n "$removed" ]; then
+    echo "Core's API lost $(count "$removed") line(s) since $previous, the last final release:"
+    listed "$removed"
+    echo "$version is on the $(line_of "$version") line, so that's allowed: Core's host plugins stop apps that pair it with SDKs built on the $(line_of "$previous") line."
+    exit 0
+fi
+echo "Core's API only grew since $previous, the last final release, so SDKs built on it run on $version."

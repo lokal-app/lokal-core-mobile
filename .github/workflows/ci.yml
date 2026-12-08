@@ -38,18 +38,49 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Within a major version Core's API only grows, and SDKs are built on that. checkKotlinAbi, below, checks the
-      # API files match the code, so a change that takes API away and updates its file passes it. This compares the
-      # files with the last final release's, and fails such a change here, where it's one pull request to put right.
-      # Until 1.0.0 is out there is none, and the API may still change.
-      # A change that's meant to break the API sets the version to the next major in the same pull request.
-      - name: Check the API only grew since the last final release
+      # Two rules, checked first because they take a second and say plainly what to do:
+      # - Core's version changes only by a release, in a pull request that changes nothing else, or to the next
+      #   major's placeholder (2.0.0-dev), by a change that means to break the API.
+      # - Within a major version Core's API only grows, and SDKs are built on that. checkKotlinAbi, below, checks the
+      #   API files match the code, so a change that takes API away and updates its file passes it. This compares
+      #   the files with the last final release's, and fails such a change here, where it's one pull request to put
+      #   right, unless it set the placeholder. Until 1.0.0 is out there's no final release, and the API may change.
+      - name: Check the version and the API
         working-directory: .
+        env:
+          # The commit main was at before this change: the merge queue's, or a push's.
+          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
+          # What a check says goes on the run's summary page too, where it's read without opening the log.
+          report() {
+            local said
+            if said="$("$@" 2>&1)"; then
+              echo "$said"
+            else
+              echo "$said"
+              { echo '```'; echo "$said"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+              return 1
+            fi
+          }
           # A checkout without its tags would pass for want of a release to compare with, and say nothing.
-          git describe --tags --abbrev=0 --match 'core-v*' HEAD > /dev/null \
-            || { echo "::error::No release tag is in this checkout, so the last final release can't be found."; exit 1; }
-          scripts/check-api-since-release.sh "$(sed -n 's/^coreSdkVersion=//p' kmp/gradle.properties)"
+          no_tags() {
+            echo "No release tag is in this checkout, so the last final release can't be found."
+            echo
+            echo "This is a problem with the CI run, not with the change. Run the job again. If it fails the same way,"
+            echo "the Checkout step of .github/workflows/ci.yml has lost its \"fetch-depth: 0\"."
+            return 1
+          }
+          git describe --tags --abbrev=0 --match 'core-v*' HEAD > /dev/null 2>&1 || report no_tags
+
+          # A push can bring several pull requests, each of which is taken by itself. Run by hand on a branch, the
+          # change is everything the branch has that main doesn't.
+          case "$GITHUB_EVENT_NAME" in
+            merge_group) report scripts/check-version-change.sh "$QUEUE_BASE" ;;
+            push) report scripts/check-version-change.sh "$PUSH_BEFORE" --each-commit ;;
+            *) report scripts/check-version-change.sh "$(git merge-base origin/main HEAD)" ;;
+          esac
+          report scripts/check-api-since-release.sh "$(sed -n 's/^coreSdkVersion=//p' kmp/gradle.properties)" --merging
 
       - name: Set up Java 21
         uses: actions/setup-java@v6

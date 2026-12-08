@@ -3,7 +3,8 @@
 #
 #   scripts/release-core.sh <version> [--dry-run]
 #
-# 1. Checks the git tree is clean and the repository doesn't have <version>. Checks Core's public API only grew since
+# 1. Checks the git tree is clean and the repository doesn't have <version>, which can't be a -dev placeholder, and is
+#    of the line main's placeholder names when main has one. Checks Core's public API only grew since
 #    the last final release, unless <version> starts a new line (scripts/check-api-since-release.sh).
 # 2. Sets <version> everywhere Core keeps it (scripts/set-version.sh).
 # 3. Runs Core's checks: Gradle tests and ABI, then the React Native package's tests.
@@ -55,12 +56,26 @@ for arg in "$@"; do
 done
 [ -n "$version" ] || fail "usage: scripts/release-core.sh <version> [--dry-run]"
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || fail "\"$version\" is not a version like 1.2.3 or 1.2.3-rc.1"
+# A -dev version is the placeholder a change that breaks the API sets (scripts/check-version-change.sh). It says the
+# next release is a major one, and isn't one itself.
+if [[ $version == *-dev ]]; then
+    fail "$version is a placeholder and can't be released. It only says that the next release is a major one. Release a real version of that line, for example: scripts/release-core.sh ${version%-dev}-rc.1"
+fi
 tag="core-v$version"
 release_branch="release/$tag"
 core_pom="$(core_pom_url "$version")"
 
 step "Checking Core $version"
 cd "$repo_dir"
+# main at a placeholder has had its API broken since the line before: what's released from it is on the new line.
+line_of() {
+    [[ $1 =~ ^([0-9]+)\.([0-9]+)\. ]]
+    if [ "${BASH_REMATCH[1]}" = 0 ]; then echo "0.${BASH_REMATCH[2]}"; else echo "${BASH_REMATCH[1]}"; fi
+}
+on_main="$(sed -n 's/^coreSdkVersion=//p' kmp/gradle.properties)"
+if [[ $on_main == *-dev ]] && [ "$(line_of "$version")" != "$(line_of "$on_main")" ]; then
+    fail "main is at $on_main, so its API may have broken since the line before, and $version can't be released from it. Release a version of the $(line_of "$on_main").x line, for example: scripts/release-core.sh ${on_main%-dev}-rc.1"
+fi
 branch="$(git symbolic-ref --short HEAD)" || fail "check out a branch first"
 if ! $dry_run; then
     [ -z "$(git status --porcelain)" ] || fail "commit or stash your changes first; the release must match a commit"
@@ -196,7 +211,7 @@ if [ -z "${pull_request:-}" ]; then
     fi
 
     step "Opening the release's pull request"
-    [ -n "$(git status --porcelain)" ] || fail "main already has version $version, with no release of it. Pick the next version."
+    [ -n "$(git status --porcelain)" ] || fail "main already has version $version, with no release of it, so there's nothing for a release to set. A version is set by releasing it: scripts/check-version-change.sh keeps a pull request from setting one. Release another version, or put main's back through a pull request first."
     # A branch of this name, here or on GitHub, is this script's to use only at the commit an earlier run wrote down.
     made="$(made_commit)"
     here="$(git rev-parse -q --verify "refs/heads/$release_branch" || true)"

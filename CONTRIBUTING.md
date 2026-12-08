@@ -35,6 +35,32 @@ cd react-native && npm --workspace @lokal-app/react-native-core run api:update
 
 Read the diff. An added line is fine. A removed or changed line can only go into the next major version.
 
+CI holds a change to that. It compares the files with those of the last final release, and stops a change that removed or changed a line, with what to do about it. Until 1.0.0 is released there's no final release to compare with, and the API may still change: a release candidate is there to show what's wrong.
+
+### Replacing something
+
+Keep the old thing working, marked `@Deprecated`, and add the new one beside it. Nothing was removed, so the change goes into the next minor version.
+
+### Breaking the API on purpose
+
+That's a maintainer's decision. The change says so by setting Core's version to the next major's placeholder, in the same pull request:
+
+```sh
+scripts/set-version.sh 2.0.0-dev
+```
+
+A `-dev` version only means "the next release is a major one, and the API may break". It's never released: the release sets a real 2.x version over it.
+
+### The version
+
+Outside a release, the placeholder is the only way the version changes. A release sets the version, in a pull request that changes nothing else, which `scripts/release-core.sh` opens. What it may be follows from what merged since the last final release:
+
+| Since the last final release | The next release is | After 1.0.0 |
+|---|---|---|
+| The API is as it was | a patch | 1.0.1 |
+| The API gained something | a minor | 1.1.0 |
+| The API lost or changed something | a major | 2.0.0 |
+
 ## Pull requests
 
 - Branch from `main`, and keep a pull request to one change.
