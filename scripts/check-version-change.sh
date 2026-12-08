@@ -46,6 +46,10 @@ line_of() {
     [[ $1 =~ ^([0-9]+)\.([0-9]+)\. ]]
     if [ "${BASH_REMATCH[1]}" = 0 ]; then echo "0.${BASH_REMATCH[2]}"; else echo "${BASH_REMATCH[1]}"; fi
 }
+# One line holding one version.
+is_version() {
+    [ "$(grep -c . <<< "$1")" = 1 ] && [[ $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+}
 next_line_version() {
     [[ $1 =~ ^([0-9]+)\.([0-9]+)\. ]]
     if [ "${BASH_REMATCH[1]}" = 0 ]; then echo "0.$((BASH_REMATCH[2] + 1)).0"; else echo "$((BASH_REMATCH[1] + 1)).0.0"; fi
@@ -53,7 +57,7 @@ next_line_version() {
 
 # Checks the change <from>..<to>. Says what's wrong and returns 1, or returns 0.
 check() {
-    local from=$1 to=$2 old new others placeholder released file stray
+    local from=$1 to=$2 old new others placeholder released tag tagged file stray
     old="$(version_at "$from")"
     new="$(version_at "$to")"
     # A commit from before the version was kept here has none: nothing to compare.
@@ -72,8 +76,9 @@ How to pass
 MESSAGE
         return 1
     fi
+    [ "$old" != "$new" ] || return 0
     # One line, and a version: the checks below, and everything that reads the file, take it for one.
-    if [ "$(grep -c . <<< "$new")" != 1 ] || ! [[ $new =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+    if ! is_version "$new"; then
         cat <<MESSAGE
 This change leaves kmp/gradle.properties with this for Core's version:
 
@@ -84,12 +89,12 @@ Why this fails
   build takes the last, and these checks can't tell which is meant.
 
 How to pass
-  Leave one line, as it was:
-      coreSdkVersion=$(sed -n '1p' <<< "$old")
+  Leave one line, with the version main has$(is_version "$old" && printf ':\n      coreSdkVersion=%s' "$old" || echo .)
 MESSAGE
         return 1
     fi
-    [ "$old" != "$new" ] || return 0
+    # What main had wasn't a version: only a push round these checks leaves that, and this change puts it right.
+    is_version "$old" || return 0
 
     if [[ $new == *-dev ]]; then
         if [[ $old == *-dev ]]; then
@@ -112,13 +117,18 @@ MESSAGE
         # one (at 1.0.0-rc.1, and again at 2.0.0-rc.1) its API may change as it is, and the next line's placeholder
         # would only keep that final release from being made: from a main at 2.0.0-dev, 1.0.0 can't be released.
         # A final version on main is a final release, or one being made: its tag comes after its commit merges.
-        released=$old
-        if [[ $old == *-* ]]; then
-            released="$(git describe --tags --abbrev=0 --match 'core-v*' --match 'react-native-core-v*' \
-                --exclude 'core-v*-*' --exclude 'react-native-core-v*-*' "$to" 2> /dev/null || true)"
-            released=${released##*core-v}
+        # Any final release of the line will do, not the nearest tag: that may be another line's, merged in.
+        released=''
+        if [[ $old != *-* ]]; then
+            released=$old
+        else
+            while IFS= read -r tag; do
+                tagged=${tag##*core-v}
+                [[ $tagged =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+                [ "$(line_of "$tagged")" != "$(line_of "$old")" ] || { released=$tagged; break; }
+            done < <(git tag --merged "$to" --list 'core-v*' 'react-native-core-v*')
         fi
-        if [ -z "$released" ] || [ "$(line_of "$released")" != "$(line_of "$old")" ]; then
+        if [ -z "$released" ]; then
             cat <<MESSAGE
 This change sets Core's version from $old to $new.
 
@@ -130,7 +140,8 @@ Why this fails
 How to pass
   Leave the version as it is:
       scripts/set-version.sh $old
-  The change itself needs nothing more.
+  The change itself needs nothing more. If that line does have a final release and its tag is missing here,
+  fetch the tags and run this again: git fetch --tags
 
 More: "The public API" in CONTRIBUTING.md.
 MESSAGE
