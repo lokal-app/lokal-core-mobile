@@ -36,8 +36,9 @@ each=false
     || { echo "usage: scripts/check-version-change.sh <base> [--each-commit]" >&2; exit 2; }
 git rev-parse -q --verify "$base^{commit}" > /dev/null || { echo "check-version-change: $base isn't a commit here" >&2; exit 2; }
 
+# Nothing, for a commit that doesn't have the file: one from before the version was kept there.
 version_at() {
-    git show "$1:kmp/gradle.properties" 2> /dev/null | sed -n 's/^coreSdkVersion=//p'
+    { git show "$1:kmp/gradle.properties" 2> /dev/null || true; } | sed -n 's/^coreSdkVersion=//p'
 }
 line_of() {
     [[ $1 =~ ^([0-9]+)\.([0-9]+)\. ]]
@@ -109,14 +110,21 @@ MESSAGE
     fi
 
     # Only a release sets a real version, and a release changes nothing else: no other file, and in the files that
-    # keep the version, no line but the ones that have it. A line that went had the old version, and a line that
-    # came has the new one.
+    # keep the version, no line but the ones scripts/set-version.sh writes. A line that went is one of those with
+    # the old version, and a line that came is one with the new.
     others="$(git diff --name-only "$from" "$to" | grep -vxF "$(printf '%s\n' "${VERSION_FILES[@]}")" || true)"
     for file in "${VERSION_FILES[@]}"; do
         stray="$(git diff --unified=0 "$from" "$to" -- "$file" | awk -v old="$old" -v new="$new" '
+            function version_line(line, version,    name, i) {
+                sub(/^[[:space:]]+/, "", line); sub(/,?[[:space:]]*$/, "", line)
+                if (line == "coreSdkVersion=" version) return 1
+                names[1] = "version"; names[2] = "nativeVersion"; names[3] = "@lokal-app/react-native-core"
+                for (i = 1; i <= 3; i++) if (line == "\"" names[i] "\": \"" version "\"") return 1
+                return 0
+            }
             /^(---|\+\+\+) / { next }
-            /^-/ { if (index($0, old) == 0) print }
-            /^\+/ { if (index($0, new) == 0) print }
+            /^-/ { if (!version_line(substr($0, 2), old)) print }
+            /^\+/ { if (!version_line(substr($0, 2), new)) print }
         ')"
         [ -z "$stray" ] || others="${others:+$others
 }$file, in lines that aren't the version's"
@@ -161,6 +169,8 @@ new="$(version_at HEAD)"
 old="$(version_at "$base")"
 if [ "$old" = "$new" ]; then
     echo "Core's version is unchanged: ${new:-none}."
+elif [ -z "$old" ] || [ -z "$new" ]; then
+    echo "Core's version is ${new:-not kept here}; $base has ${old:-none} to compare it with."
 else
     echo "Core's version goes from $old to $new, as a $([[ $new == *-dev ]] && echo "placeholder for a major release" || echo release) does."
 fi

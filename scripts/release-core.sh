@@ -81,16 +81,10 @@ if ! $dry_run; then
     [ "$(printf '%s\n' "$MIN_GH_VERSION" "$gh_version" | sort -V | head -1)" = "$MIN_GH_VERSION" ] \
         || fail "gh $MIN_GH_VERSION or later is needed; this is gh ${gh_version:-of an unknown version}. Update it: brew upgrade gh"
 fi
-# main at a placeholder has had its API broken since the line before: what's released from it is on the new line.
-# Read here, once main is what GitHub has.
 line_of() {
     [[ $1 =~ ^([0-9]+)\.([0-9]+)\. ]]
     if [ "${BASH_REMATCH[1]}" = 0 ]; then echo "0.${BASH_REMATCH[2]}"; else echo "${BASH_REMATCH[1]}"; fi
 }
-on_main="$(sed -n 's/^coreSdkVersion=//p' kmp/gradle.properties)"
-if [[ $on_main == *-dev ]] && [ "$(line_of "$version")" != "$(line_of "$on_main")" ]; then
-    fail "main is at $on_main, so its API may have broken since the line before, and $version can't be released from it. Release a version of the $(line_of "$on_main").x line, for example: scripts/release-core.sh ${on_main%-dev}-rc.1"
-fi
 # 200: published. 404: not published. Anything else: the repository can't be read, so nothing is known.
 status="$(curl --silent --head --location --output /dev/null --write-out '%{http_code}' "$core_pom" || true)"
 case $status in
@@ -193,6 +187,14 @@ if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
 fi
 
 if [ -z "${pull_request:-}" ]; then
+    # main at a placeholder has had its API broken since the line before: what's released from it is on the new
+    # line. For a release that's starting: one whose pull request is open or merged was held to this when it started,
+    # and main may have gone on to the next placeholder since.
+    on_main="$(sed -n 's/^coreSdkVersion=//p' kmp/gradle.properties)"
+    if [[ $on_main == *-dev ]] && [ "$(line_of "$version")" != "$(line_of "$on_main")" ]; then
+        fail "main is at $on_main, so its API may have broken since the line before, and $version can't be released from it. Release a version of the $(line_of "$on_main").x line, for example: scripts/release-core.sh ${on_main%-dev}-rc.1"
+    fi
+
     step "Comparing Core's API with the last final release"
     "$repo_dir/scripts/check-api-since-release.sh" "$version" || fail "Core's API lost lines since the last final release; see above"
 
