@@ -88,12 +88,11 @@ export function configureSettings(contents: string, hostPath: string): string {
 export const MAVEN_LOCAL = "mavenLocal { content { includeGroupByRegex 'com\\\\.lokalapps(\\\\..*)?' } }";
 
 /**
- * Lokal's Maven repository, where Core and the Lokal SDKs are published, answering only for Lokal's own groups: a
- * build doesn't ask it for anything else. It comes after the Maven folders and Maven Local, so a build of an SDK on
- * this computer is used before the published one. Groovy, as Expo's template is.
+ * Lokal's Maven repository, where Core and the Lokal SDKs are published. It comes after the Maven folders and Maven
+ * Local, so a build of an SDK on this computer is used before the published one. Groovy, as Expo's template is.
  */
 export const LOKAL_MAVEN =
-  "maven { url = uri('https://lokal-app.github.io/maven'); content { includeGroupByRegex 'com\\\\.lokalapps(\\\\..*)?' } }";
+  "maven { url = uri('https://maven.getlokalapp.com') }";
 
 /**
  * The app's plugin repositories: the Lokal SDKs' Maven folders, Maven Local when asked, Lokal's Maven repository, and

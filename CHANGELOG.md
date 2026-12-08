@@ -6,7 +6,7 @@ Versions follow [Semantic Versioning](https://semver.org). Within a major versio
 
 ## Unreleased
 
-The first public release will be 1.0.0, in Lokal's Maven repository (`https://lokal-app.github.io/maven`) under the group `com.lokalapps.sdk.core`.
+The first public release will be 1.0.0, in Lokal's Maven repository (`https://maven.getlokalapp.com`) under the group `com.lokalapps.sdk.core`.
 
 - Logging, settings, permissions, remote images and SDK identity, for Android and iOS.
 - Gradle plugins that build several Kotlin Multiplatform SDKs into one app.
@@ -16,5 +16,5 @@ The first public release will be 1.0.0, in Lokal's Maven repository (`https://lo
 - `SdkSettings` is for SDKs only, with typed values (`boolean`, `int`, `long`, `double`), `keys()` and `clear()`. Each SDK's values are in a file of their own, `lokal.settings.<SDK ID>`, on both platforms.
 - `SdkSecrets`, for an SDK's tokens: encrypted with an Android Keystore key, and in the Keychain on iOS. Kept on the device only, never in a backup.
 - Settings saved by a `0.1.0-alpha` version aren't carried over: they were kept under other names, so they start empty once. An app that depends on a saved setting should set it again at launch.
-- Core is published to Lokal's Maven repository, not to Maven Central: a build adds `https://lokal-app.github.io/maven` to its plugin and library repositories, as the README shows. A React Native app gets it from the package's config plugin. `1.0.0-rc.1` alone is on Maven Central as well.
+- Core is published to Lokal's Maven repository, not to Maven Central: a build adds `https://maven.getlokalapp.com` to its plugin and library repositories, as the README shows. A React Native app gets it from the package's config plugin. `1.0.0-rc.1` alone is on Maven Central as well.
 - iOS targets are `iosArm64` and `iosSimulatorArm64`. There is no `iosX64` target, so the simulator needs an Apple Silicon Mac.
