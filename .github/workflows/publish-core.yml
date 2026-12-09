@@ -5,13 +5,14 @@ name: Publish Core
 # Lokal's Maven repository (github.com/lokal-app/maven) to take the release. That repository checks every file's
 # signature before it publishes anything, so this workflow needs no permission there.
 #
-# The last job then publishes Core's React Native package, @lokal-dev/react-native-core <version>, to npm. The package
-# holds no Core artifacts, since an app's build takes them from Lokal's Maven repository, so the job waits until Core
-# <version> can be downloaded there before it publishes.
+# Beside the build, the package job tests Core's React Native package, @lokal-dev/react-native-core <version>, and
+# packs it. The last job then publishes what was packed to npm. The package holds no Core artifacts, since an app's
+# build takes them from Lokal's Maven repository, so the job waits until Core <version> can be downloaded there
+# before it publishes.
 #
 # Run by hand (Actions > this workflow > Run workflow), on a branch or on a tag, it builds and signs the same archive
-# and keeps it with the run, for a look, and tests the package and lists what it would hold. Nothing is released or
-# published: only a pushed tag does that.
+# and keeps it with the run, for a look, and tests and packs the package, kept with the run too. Nothing is released
+# or published: only a pushed tag does that.
 #
 # No npm token is kept here. npm trusts this workflow, by name, to publish the package ("trusted publishing"), and
 # records with each version the commit and the run that built it. That's set once, by an owner of the package on
@@ -109,7 +110,8 @@ jobs:
   # none of the project's code: it takes the archive the build job made.
   release:
     if: github.event_name == 'push'
-    needs: build
+    # The package's tests too: a release whose package can't be published stops before anything is out.
+    needs: [build, package]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -151,32 +153,89 @@ jobs:
           # There's no checkout here for gh to read the repository from.
           GH_REPO: ${{ github.repository }}
 
-  # Publishes the React Native package to npm, for a pushed tag only, once Core at this version can be downloaded.
-  # Run by hand, it tests the package and lists what it would hold.
+  # Tests the React Native package and packs it, with permission to read only: this job runs the package's code and
+  # its dependencies' install scripts. What it packs is what the npm job publishes, and on a run by hand it's kept
+  # with the run, for a look.
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PACKAGE: '@lokal-dev/react-native-core'
+    defaults:
+      run:
+        working-directory: react-native
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      pom: ${{ steps.package.outputs.pom }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Nothing is cached: a release is built from what the lock file names, fetched now.
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      # The package has Core's version, and takes Core at that version.
+      - name: Check the package is this commit's version
+        id: package
+        run: |
+          core="$(sed -n 's/^coreSdkVersion=//p' ../kmp/gradle.properties)"
+          version="$(node -p "require('./lokal-core-expo-sdk/package.json').version")"
+          native="$(node -p "require('./lokal-core-expo-sdk/package.json').lokalCoreSdk.nativeVersion")"
+          if [ "$version" != "$core" ] || [ "$native" != "$core" ]; then
+            echo "::error::Core is $core here, but the package is $version and takes Core $native. Set them together: scripts/set-version.sh."
+            exit 1
+          fi
+          # The npm job takes it as it is: a version, and nothing else.
+          if ! printf '%s' "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?'; then
+            echo "::error::The package's version isn't one like 1.2.3 or 1.2.3-rc.1."
+            exit 1
+          fi
+          . ../scripts/lokal-maven.sh
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "pom=$(core_pom_url "$version")" >> "$GITHUB_OUTPUT"
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Test
+        run: npm --workspace "$PACKAGE" test
+
+      # Prints what the package holds.
+      - name: Pack
+        run: npm pack --workspace "$PACKAGE" --pack-destination "$RUNNER_TEMP"
+
+      - name: Keep the package with this run
+        uses: actions/upload-artifact@v7
+        with:
+          name: react-native-package
+          path: ${{ runner.temp }}/lokal-dev-react-native-core-${{ steps.package.outputs.version }}.tgz
+          if-no-files-found: error
+
+  # Publishes the package the job above packed to npm, for a pushed tag only, once Core at this version can be
+  # downloaded. This job can sign in to npm as this workflow, so it runs none of the repository's code and installs
+  # nothing: it has no checkout, and publishing a packed file runs no script of the package's.
   npm:
-    needs: [build, release]
-    # After the release job, or without it on a run by hand, where that job is skipped.
-    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
+    if: github.event_name == 'push'
+    needs: [release, package]
     # Trusted publishing works from GitHub's own runners only.
     runs-on: ubuntu-latest
     timeout-minutes: 90
     # One at a time, whatever the tag: the Publish step reads npm's "latest" and then sets it.
     concurrency: publish-core-npm
     permissions:
-      contents: read
       id-token: write # lets npm check which repository and workflow is publishing
     env:
       PACKAGE: '@lokal-dev/react-native-core'
-    defaults:
-      run:
-        working-directory: react-native
+      VERSION: ${{ needs.package.outputs.version }}
+      POM: ${{ needs.package.outputs.pom }}
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      # npm 11.5.1 is the first that publishes without a token, and it needs Node 22.14. Node 24 has both. Nothing is
-      # cached: a release is built from what the lock file names, fetched now.
+      # npm 11.5.1 is the first that publishes without a token, and it needs Node 22.14. Node 24 has both.
       - name: Set up Node 24
         uses: actions/setup-node@v7
         with:
@@ -193,52 +252,25 @@ jobs:
           fi
           echo "node $(node --version), npm $have"
 
-      # The package has Core's version, and takes Core at that version.
-      - name: Check the package is this commit's version
-        id: package
-        run: |
-          core="$(sed -n 's/^coreSdkVersion=//p' ../kmp/gradle.properties)"
-          version="$(node -p "require('./lokal-core-expo-sdk/package.json').version")"
-          native="$(node -p "require('./lokal-core-expo-sdk/package.json').lokalCoreSdk.nativeVersion")"
-          if [ "$version" != "$core" ] || [ "$native" != "$core" ]; then
-            echo "::error::Core is $core here, but the package is $version and takes Core $native. Set them together: scripts/set-version.sh."
-            exit 1
-          fi
-          # The steps below take it as it is: a version, and nothing else.
-          if ! printf '%s' "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?'; then
-            echo "::error::The package's version isn't one like 1.2.3 or 1.2.3-rc.1."
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Fetch the package
+        uses: actions/download-artifact@v8
+        with:
+          name: react-native-package
 
-      - name: Install
-        run: npm ci --no-audit --no-fund
-
-      - name: Test
-        run: npm --workspace "$PACKAGE" test
-
-      - name: List what the package holds
-        run: npm pack --dry-run --workspace "$PACKAGE"
-
-      # scripts/release-core.sh asks Lokal's Maven repository to take the release once the job above has made it.
+      # scripts/release-core.sh asks Lokal's Maven repository to take the release once the release job has made it.
       # Until Core can be downloaded, the package would be one apps can't build.
       - name: Wait until Core at this version can be downloaded
-        if: github.event_name == 'push'
-        env:
-          VERSION: ${{ steps.package.outputs.version }}
         run: |
-          . ../scripts/lokal-maven.sh
-          pom="$(core_pom_url "$VERSION")"
           tries=0
-          until curl --silent --fail --head --location --output /dev/null "$pom"; do
+          until curl --silent --fail --head --location --output /dev/null "$POM"; do
             tries=$((tries + 1))
             if [ $tries -ge 240 ]; then
-              echo "::error::Core $VERSION isn't at $MAVEN_REPOSITORY an hour on ($pom). Once it is, re-run this job."
+              echo "::error::Core $VERSION can't be downloaded an hour on ($POM). Once it can, re-run this job."
               exit 1
             fi
             sleep 15
           done
-          echo "Found Core $VERSION at $MAVEN_REPOSITORY."
+          echo "Found Core $VERSION: $POM"
 
       # Run again after a failure further on, the version may be out already: npm takes a version once.
       #
@@ -247,9 +279,6 @@ jobs:
       # "latest" stays where it is. npm guards that itself only when no tag is named, and it has to be named for a
       # pre-release.
       - name: Publish
-        if: github.event_name == 'push'
-        env:
-          VERSION: ${{ steps.package.outputs.version }}
         run: |
           if [ "$(npm view "$PACKAGE@$VERSION" version 2> /dev/null || true)" = "$VERSION" ]; then
             echo "npm has $PACKAGE $VERSION already."
@@ -272,4 +301,4 @@ jobs:
               ;;
           esac
           echo "Publishing $PACKAGE $VERSION as \"$tag\"."
-          npm publish --workspace "$PACKAGE" --tag "$tag" --access public
+          npm publish "./lokal-dev-react-native-core-$VERSION.tgz" --tag "$tag" --access public
