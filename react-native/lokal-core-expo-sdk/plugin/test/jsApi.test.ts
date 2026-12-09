@@ -9,7 +9,7 @@ import {
 } from '../build/jsApi';
 import { readApiCheck, readJsApiCheck } from '../build/options';
 
-const CORE = '@lokal-app/react-native-core';
+const CORE = '@lokal-dev/react-native-core';
 
 const api = parseJsApi(
   [
@@ -120,12 +120,12 @@ test('what an SDK package uses and Core lacks is reported by package, name and f
   assert.equal(
     missingJsMessage(missing, CORE, '1.0.0'),
     [
-      "Lokal SDK packages in this app use JS that @lokal-app/react-native-core 1.0.0 doesn't have:",
+      "Lokal SDK packages in this app use JS that @lokal-dev/react-native-core 1.0.0 doesn't have:",
       '- @lokal/notes 2.0.0 uses',
-      '    gone, from @lokal-app/react-native-core   (in build/index.js)',
-      '    LokalCore.explain, from @lokal-app/react-native-core   (in build/index.js)',
-      '    setLink, from @lokal-app/react-native-core/plugin/build   (in plugin/build/withNotes.js)',
-      'The app would fail when it runs that code. Use a @lokal-app/react-native-core that has these, or releases of the SDK packages built for 1.0.0.',
+      '    gone, from @lokal-dev/react-native-core   (in build/index.js)',
+      '    LokalCore.explain, from @lokal-dev/react-native-core   (in build/index.js)',
+      '    setLink, from @lokal-dev/react-native-core/plugin/build   (in plugin/build/withNotes.js)',
+      'The app would fail when it runs that code. Use a @lokal-dev/react-native-core that has these, or releases of the SDK packages built for 1.0.0.',
     ].join('\n'),
   );
 });
@@ -133,8 +133,8 @@ test('what an SDK package uses and Core lacks is reported by package, name and f
 test("the check stops the prebuild by default, naming the dangerous workaround, and with it set warns under a skull", (t) => {
   const broken = app(t, { 'build/index.js': `import { goneFromCore } from '${CORE}';` });
   assert.throws(() => checkSdkPackagesJs(broken, 'fail'), (error: Error) => {
-    assert.match(error.message, /goneFromCore, from @lokal-app\/react-native-core   \(in build\/index\.js\)/);
-    assert.match(error.message, /☠️  DANGEROUS WORKAROUND: "jsApiCheck": "warn" in @lokal-app\/react-native-core's options in app\.json builds the app anyway/);
+    assert.match(error.message, /goneFromCore, from @lokal-dev\/react-native-core   \(in build\/index\.js\)/);
+    assert.match(error.message, /☠️  DANGEROUS WORKAROUND: "jsApiCheck": "warn" in @lokal-dev\/react-native-core's options in app\.json builds the app anyway/);
     return true;
   });
   const warnings: string[] = [];

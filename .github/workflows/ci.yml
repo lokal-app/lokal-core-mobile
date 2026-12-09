@@ -117,4 +117,4 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Test
-        run: npm --workspace @lokal-app/react-native-core test
+        run: npm --workspace @lokal-dev/react-native-core test

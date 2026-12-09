@@ -5,7 +5,7 @@ Shared foundations for Lokal's mobile SDKs, on Android and iOS: logging, setting
 An app doesn't add Core itself. It comes with each Lokal SDK the app uses, and the SDKs share one copy of it.
 
 - [`kmp/`](kmp/README.md): the Core SDK, in Kotlin Multiplatform, and its Gradle plugins. Published under the Maven group `com.lokalapps.sdk.core`.
-- [`react-native/`](react-native/lokal-core-expo-sdk/README.md): the Expo package `@lokal-app/react-native-core` (`lokal-core-expo-sdk/`), which Lokal SDKs' React Native packages build on, and its test app (`expo-consumer/`).
+- [`react-native/`](react-native/lokal-core-expo-sdk/README.md): the Expo package `@lokal-dev/react-native-core` (`lokal-core-expo-sdk/`), which Lokal SDKs' React Native packages build on, and its test app (`expo-consumer/`).
 
 ## Status
 
@@ -59,7 +59,7 @@ The React Native package's tests:
 ```sh
 cd react-native
 npm install
-npm --workspace @lokal-app/react-native-core test
+npm --workspace @lokal-dev/react-native-core test
 ```
 
 The test app. It takes Core from Maven by version, not from `kmp/`'s sources, so it needs that version of Core: from Lokal's Maven repository once released, or built into Maven Local (the app sets `useMavenLocal`):

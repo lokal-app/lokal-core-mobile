@@ -18,8 +18,8 @@ android {
 // The config plugin adds this project to settings.gradle during prebuild.
 if (rootProject.findProject(':lokal-kmp') == null) {
   throw new GradleException(
-    "@lokal-app/react-native-core: project ':lokal-kmp' is missing. " +
-      "Add \"@lokal-app/react-native-core\" to the plugins in app.json and run npx expo prebuild."
+    "@lokal-dev/react-native-core: project ':lokal-kmp' is missing. " +
+      "Add \"@lokal-dev/react-native-core\" to the plugins in app.json and run npx expo prebuild."
   )
 }
 

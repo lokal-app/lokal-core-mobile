@@ -19,7 +19,7 @@ const calling: LokalSdk = {
 const withCore = (): ExpoConfig => ({
   name: 'Demo',
   slug: 'demo',
-  _internal: { pluginHistory: { '@lokal-app/react-native-core': { name: '@lokal-app/react-native-core', version: '0.0.1' } } },
+  _internal: { pluginHistory: { '@lokal-dev/react-native-core': { name: '@lokal-dev/react-native-core', version: '0.0.1' } } },
 });
 
 test('SDKs are kept in the order their plugins ran', () => {
@@ -29,7 +29,7 @@ test('SDKs are kept in the order their plugins ran', () => {
 });
 
 test('Core must come first in the plugins', () => {
-  assert.throws(() => withLokalSdk({ name: 'Demo', slug: 'demo' }, calling), /add "@lokal-app\/react-native-core" before "@lokal\/calling"/);
+  assert.throws(() => withLokalSdk({ name: 'Demo', slug: 'demo' }, calling), /add "@lokal-dev\/react-native-core" before "@lokal\/calling"/);
 });
 
 test('bad SDK entries fail with the reason', () => {
@@ -37,7 +37,7 @@ test('bad SDK entries fail with the reason', () => {
   fails({ ...calling, gradlePlugin: { id: 'not a plugin', version: '1' } }, /is not a Gradle plugin ID/);
   fails({ ...calling, gradlePlugin: { id: calling.gradlePlugin.id, version: '1 0' } }, /is not a version/);
   fails({ ...calling, properties: { 'bad key': 'x' } }, /"bad key" is not a Gradle property name/);
-  fails({ ...calling, properties: { lokalCoreVersion: '1' } }, /"lokalCoreVersion" belongs to @lokal-app\/react-native-core/);
+  fails({ ...calling, properties: { lokalCoreVersion: '1' } }, /"lokalCoreVersion" belongs to @lokal-dev\/react-native-core/);
   fails({ ...calling, properties: { lokalCallingProviders: 'acme\nlokalCoreVersion=1' } }, /must be one line of text/);
   fails({ ...calling, properties: { lokalCallingProviders: ['acme'] as unknown as string } }, /must be one line of text/);
 });

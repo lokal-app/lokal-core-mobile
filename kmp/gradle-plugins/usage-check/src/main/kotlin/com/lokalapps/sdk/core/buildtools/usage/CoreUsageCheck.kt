@@ -32,7 +32,7 @@ const val CORE_GROUP = "com.lokalapps.sdk.core"
  */
 enum class Workaround(internal val setting: String, internal val place: String) {
     GRADLE("$API_CHECK_PROPERTY=warn", "gradle.properties"),
-    APP_JSON("\"nativeApiCheck\": \"warn\"", "@lokal-app/react-native-core's options in app.json"),
+    APP_JSON("\"nativeApiCheck\": \"warn\"", "@lokal-dev/react-native-core's options in app.json"),
 }
 
 /** Set by Core's React Native config plugin, with [API_CHECK_PROPERTY], when the setting comes from app.json. */

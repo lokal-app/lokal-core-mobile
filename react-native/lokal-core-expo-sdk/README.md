@@ -1,4 +1,4 @@
-# @lokal-app/react-native-core
+# @lokal-dev/react-native-core
 
 The React Native (Expo) base for Lokal's Kotlin Multiplatform SDKs.
 
@@ -13,22 +13,19 @@ Each Lokal SDK's own React Native package (for example Calling's) builds on this
 
 ## Setup
 
-The package is on GitHub Packages, which needs a token even to install. Tell npm where `@lokal-app` packages are, in the app's `.npmrc`:
+The package is on npm:
 
-```ini
-@lokal-app:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${GITHUB_PACKAGES_TOKEN}
+```bash
+npm install @lokal-dev/react-native-core
 ```
 
-`GITHUB_PACKAGES_TOKEN` is a personal access token (classic) with the `read:packages` scope, from a GitHub account that can see the `lokal-app` packages. Set it in each developer's shell, and as a secret wherever the app builds: CI, or EAS for `eas build`. In GitHub Actions, the workflow's own `GITHUB_TOKEN` works only for a repository that each Lokal package lists under its **Manage Actions access** settings; ask the Lokal team to add yours.
-
-Add the package, then list it in `app.json`'s plugins **before** any Lokal SDK:
+List it in `app.json`'s plugins **before** any Lokal SDK:
 
 ```json
 {
   "expo": {
     "plugins": [
-      ["@lokal-app/react-native-core", { "useMavenLocal": false }]
+      ["@lokal-dev/react-native-core", { "useMavenLocal": false }]
     ]
   }
 }
@@ -44,7 +41,7 @@ Then run `npx expo prebuild`. On iOS, the first prebuild builds the Kotlin frame
 ## The logger
 
 ```ts
-import { LokalCore, LokalLogger } from '@lokal-app/react-native-core';
+import { LokalCore, LokalLogger } from '@lokal-dev/react-native-core';
 
 const logger = LokalLogger.create();
 logger.onDebug(({ message, forceLog }) => console.debug(message));
@@ -74,7 +71,7 @@ Core's permissions, for the app and every Lokal SDK. A `PermissionState` is `GRA
 A permission can need the OS dialog, a settings page and a phone maker's own switch. At any moment exactly one of those is next, and a request takes that one and nothing more:
 
 ```ts
-import { LokalCore } from '@lokal-app/react-native-core';
+import { LokalCore } from '@lokal-dev/react-native-core';
 
 const state = await LokalCore.requestPermission('MICROPHONE');   // the dialog, or the settings page when the OS won't ask
 ```
@@ -134,7 +131,7 @@ Simulators: Apple Silicon only. Prebuild removes Intel (`x86_64`) from the app t
 
 ## For Lokal SDK packages
 
-What an SDK package imports from this package, from `@lokal-app/react-native-core` or `@lokal-app/react-native-core/plugin/build`, is this package's JS API. An SDK package ships compiled JS, so a name it imports that this package doesn't have isn't an error until the app runs that line. Two checks cover it:
+What an SDK package imports from this package, from `@lokal-dev/react-native-core` or `@lokal-dev/react-native-core/plugin/build`, is this package's JS API. An SDK package ships compiled JS, so a name it imports that this package doesn't have isn't an error until the app runs that line. Two checks cover it:
 
 - **At release**, the API is written to `api/react-native-core.api`, one line per declaration, and Core's release refuses a removed or changed line within a release line (`0.2.0` after `0.1.x`). Types are listed by name alone: they're gone from compiled JS, so a change inside one can't break an SDK package that's already built.
 - **At prebuild**, Core's config plugin reads the JS of each of the app's packages that names this package as a peer, and looks up each name it imports, and each member it reads off `LokalCore` or a class, in the API file. It runs before any SDK package's own plugin. It checks that a name exists, not that its arguments still fit. `jsApiCheck` in the plugin's options sets what happens.
@@ -144,7 +141,7 @@ Name this package in `peerDependencies`, at any version (`"*"`): that's how the 
 An SDK's config plugin adds the SDK to the app's Kotlin project with `withLokalSdk`, passing app.json's values as Gradle properties:
 
 ```ts
-import { withLokalSdk } from '@lokal-app/react-native-core/plugin/build';
+import { withLokalSdk } from '@lokal-dev/react-native-core/plugin/build';
 
 const withLokalCalling: ConfigPlugin<{ providers: string[] }> = (config, props) =>
   withLokalSdk(config, {
@@ -174,7 +171,7 @@ the<LokalSdkHostExtension>().calling {
 - **Android host.** Core puts its `com.lokalapps.sdk.core.host-android` on the app module. It finds every SDK's Android hook (a `LokalSdkHostAndroidAdapter` service) on the settings classpath and runs the contributors of the SDKs the app ships; an SDK without Android contributors costs nothing, and asks for nothing.
 - **The Kotlin file** goes into the build script after Core's host plugin is applied: its imports at the top, the rest inside its own `run { }`, which starts with `val sdkPackageDir`, the SDK package's folder, for files the SDK ships next to its Kotlin (Payment's optional bridges). So the SDK's options come only from its block, and the file is plain Kotlin that an IDE can check. Core's host plugin is applied by ID from the buildscript classpath, so Gradle makes no `lokalSdkHost { calling { } }` shortcut there; reach the block through `the<LokalSdkHostExtension>()` and the SDK's own `calling { }` function, as above. The function lives in the SDK's host SPI jar, on the settings classpath, so the import resolves.
 - **Why it's pasted into the build script:** a separately applied script (`apply(from = …)`) can't see the SDK's classes.
-- **Order.** `@lokal-app/react-native-core` must come first in `app.json`'s plugins; `withLokalSdk` fails clearly otherwise.
+- **Order.** `@lokal-dev/react-native-core` must come first in `app.json`'s plugins; `withLokalSdk` fails clearly otherwise.
 - **Native code.** On Android, the SDK's Expo module depends on `project(':lokal-app-react-native-core')`, which brings the Kotlin project and the JSON and JS helpers. On iOS, its podspec depends on the `LokalReactNativeCore` pod and adds the framework's search paths, like this package's `ios/LokalReactNativeCore.podspec`. Its Swift imports `LokalSdkKmp` and `LokalReactNativeCore`.
 - **Exports.** The iOS framework exports only Kotlin classes that an SDK's API uses. For example, `KotlinIllegalStateException` isn't there unless an API uses it; `KotlinThrowable` always is.
 
@@ -189,7 +186,7 @@ When to release, and which changes to send, stay the SDK's. Calling's `CallRegis
 
 ### Deep links
 
-An SDK that opens the app through a deep link, such as Calling's `callUrl`, uses two helpers from `@lokal-app/react-native-core/plugin/build` in its config plugin:
+An SDK that opens the app through a deep link, such as Calling's `callUrl`, uses two helpers from `@lokal-dev/react-native-core/plugin/build` in its config plugin:
 
 - **`readDeepLink(value, label)`** checks app.json's value: lowercase `scheme://host[/path]`, with no query, since the SDK adds its own. It returns the parts, or undefined when the option isn't set, and throws naming `label`.
 - **`setDeepLink(manifest, key, link)`** (Android, inside `withAndroidManifest`) writes the link to the application's meta-data `key`, where the SDK reads it with Core's `HostApp.manifestValue(key)`, and adds a VIEW filter for it to the main activity. Without `link`, both go. A prebuild without `--clean` keeps the last manifest, so the filter for the link recorded under `key` is removed first; filters the app added itself stay.
@@ -230,7 +227,6 @@ Calling is the example: `JsProviders` asks `calling.connectRequest` and `calling
 - **iOS prebuild says it found no `IPHONEOS_DEPLOYMENT_TARGET`.** The Swift package uses the app's deployment target, read from the Xcode project Expo generated. Run prebuild again with `--clean`.
 - **A Kotlin change doesn't show up on iOS.** The scheme's pre-action rebuilds the framework. Check that the scheme you build has it (Edit Scheme ▸ Build ▸ Pre-actions), or run `npx expo prebuild` again.
 - **Android: `project ':lokal-kmp' is missing`.** The plugin isn't in `app.json`, or prebuild didn't run after adding it.
-- **`npm install` fails with 401 or 404 for `@lokal-app/...`.** npm isn't sending a token to GitHub Packages, or the token can't see the package. Check the app's `.npmrc` and the token's `read:packages` scope (see [Setup](#setup)); in GitHub Actions, check that the package lists your repository under Manage Actions access.
 - **Android: `Cannot inline bytecode built with JVM target 21 into bytecode that is being built with JVM target 17`, in a `lokal-app-*` module.** Something in the build gives Expo's modules one Java version and the Lokal modules another. With this version, the Lokal modules take theirs from the build; look for a rule in the app's Gradle files, or a config plugin, that sets a JVM target or toolchain for some modules only, and apply it to all or none.
 - **Android: `Circular referencing during evaluation for project ':app'`.** Prebuild again: `android/gradle.properties` needs `lokalSdkProjects=:lokal-kmp`, which this package writes. Without it, Core's Android host plugin configures every project the app depends on, and a library that waits for `:app` makes that circular.
 - **Android: `Lokal SDKs: :app ships ..., but Core didn't add its Android setup`.** An SDK module is in the app, but neither `:app` nor `:lokal-kmp` declares it: another project in the build does, or it comes in only through another library. Core didn't set it up, and the app would fail at runtime. The message names who declares it. Add the SDK through its own package in `app.json`, which declares it in `:lokal-kmp`, and prebuild again.
@@ -244,13 +240,13 @@ npm install
 ```
 
 ```bash
-npm --workspace @lokal-app/react-native-core test
+npm --workspace @lokal-dev/react-native-core test
 ```
 
 The tests check the config plugin's edits, and that `api/react-native-core.api` matches the built declarations. After a deliberate change to what the package exports, write it again and commit it:
 
 ```bash
-npm --workspace @lokal-app/react-native-core run api:update
+npm --workspace @lokal-dev/react-native-core run api:update
 ```
 
 The test app in `expo-consumer/` sets a logger and has a button for each level; a test-only module (`modules/core-log-probe`) writes to Core's log the way an SDK does.
@@ -259,4 +255,4 @@ The test app in `expo-consumer/` sets a logger and has a button for each level; 
 cd expo-consumer && npx expo prebuild && npx expo run:android
 ```
 
-To release, run `scripts/release-rn.sh <version>` from the repo's root, after `scripts/release-core.sh <version>` has published Core at that version to Lokal's Maven repository. It sets the version in its three places, runs Core's checks, commits and tags, checks Core at that version is in Lokal's Maven repository (the package ships no Core artifacts; an app's build takes them from there), publishes to GitHub Packages, and pushes. `--dry-run` packs without publishing. It needs a clean git tree and `gh auth refresh -h github.com -s write:packages,read:packages` once.
+The package is released with Core, at the same version: `scripts/release-core.sh <version>` from the repo's root. Once Core at that version is in Lokal's Maven repository (the package ships no Core artifacts; an app's build takes them from there), the last job of `.github/workflows/publish-core.yml` publishes the package to npm from GitHub.

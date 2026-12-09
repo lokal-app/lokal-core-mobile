@@ -1,4 +1,4 @@
-import { LokalCore, Permission, PermissionState, PermissionStep } from '@lokal-app/react-native-core';
+import { LokalCore, Permission, PermissionState, PermissionStep } from '@lokal-dev/react-native-core';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 

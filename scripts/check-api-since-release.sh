@@ -18,8 +18,8 @@
 # A release that adds API isn't a patch: after 1.0.0, what gains a line is 1.1.0, not 1.0.1. That's checked for
 # <version> too, unless --merging is given.
 #
-# scripts/release-core.sh and scripts/release-rn.sh run it, for the version being released, before they change
-# anything. CI runs it with --merging on every change to main (.github/workflows/ci.yml), for the version main has:
+# scripts/release-core.sh runs it, for the version being released, before it changes anything. CI runs it with
+# --merging on every change to main (.github/workflows/ci.yml), for the version main has:
 # a change that takes API away fails there, and not at the next release, unless it sets the version to the next
 # line's placeholder (2.0.0-dev), which says the break is meant. What a change adds is no concern there, since the
 # version it will be released as isn't chosen yet.
