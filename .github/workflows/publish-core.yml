@@ -225,8 +225,11 @@ jobs:
     # Trusted publishing works from GitHub's own runners only.
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    # One at a time, whatever the tag: the Publish step reads npm's "latest" and then sets it.
-    concurrency: publish-core-npm
+    # One at a time, whatever the tag: the Publish step reads npm's "latest" and then sets it. And all of them wait
+    # their turn: by default a group keeps one job waiting, and a third release's would take the second's place.
+    concurrency:
+      group: publish-core-npm
+      queue: max
     permissions:
       id-token: write # lets npm check which repository and workflow is publishing
     env:
