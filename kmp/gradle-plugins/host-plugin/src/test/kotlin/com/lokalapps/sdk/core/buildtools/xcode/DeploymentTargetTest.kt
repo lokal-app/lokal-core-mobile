@@ -198,6 +198,12 @@ ${appGroup?.let { """
         (1..7).forEach { chained = chained.configurationFile("a$it.xcconfig", "#include \"a${it + 1}\"\n") }
         chained.configurationFile("a8.xcconfig", "IPHONEOS_DEPLOYMENT_TARGET = 15.1\n")
         assertEquals(AppDeploymentTarget.Version("15.1"), appDeploymentTarget(chained))
+        // Files that each include the next twice would be read a million times over: that stops, and says so.
+        var doubled = pbxproj(appBasedOn = "app.xcconfig").configurationFile("app.xcconfig", "#include \"b1\"\n")
+        (1..20).forEach { doubled = doubled.configurationFile("b$it.xcconfig", "#include \"b${it + 1}\"\n#include \"b${it + 1}\"\n") }
+        doubled.configurationFile("b21.xcconfig", "IPHONEOS_DEPLOYMENT_TARGET = 16.0\n")
+        val tooMany = assertFailsWith<GradleException> { appDeploymentTarget(doubled) }
+        assertTrue("include more than 100 others" in tooMany.message.orEmpty() && "minimumVersion" in tooMany.message.orEmpty(), tooMany.message)
         // Files that include each other end, with what they set.
         val circular = pbxproj(appBasedOn = "app.xcconfig")
             .configurationFile("app.xcconfig", "IPHONEOS_DEPLOYMENT_TARGET = 16.2\n#include \"Other.xcconfig\"\n")

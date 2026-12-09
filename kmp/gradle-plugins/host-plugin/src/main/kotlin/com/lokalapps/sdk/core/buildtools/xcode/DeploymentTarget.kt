@@ -1,5 +1,8 @@
 package com.lokalapps.sdk.core.buildtools.xcode
 
+import com.lokalapps.sdk.core.buildtools.CORE_IOS_MINIMUM
+
+import org.gradle.api.GradleException
 import java.io.File
 
 /** What a project file says the app's iOS deployment target is. */
@@ -35,7 +38,8 @@ internal fun appDeploymentTarget(pbxproj: File): AppDeploymentTarget {
         }
     }
     fun listOf(body: String) = Regex("""buildConfigurationList = ($ID)""").find(body)?.groupValues?.get(1)
-    val projectDefaults = targetsOf(objects(text, "PBXProject").values.firstOrNull()?.let(::listOf))
+    // Only read when a target's configuration sets none of its own: the project's configuration files aren't opened for nothing.
+    val projectDefaults by lazy { targetsOf(objects(text, "PBXProject").values.firstOrNull()?.let(::listOf)) }
     val settings = objects(text, "PBXNativeTarget").values
         // The whole product type: a watch app's and an App Clip's only start with it.
         .filter { setting(it, "productType") == "com.apple.product-type.application" }
@@ -114,8 +118,21 @@ private class ConfigurationFile(private val configuration: String) {
     var plain: String? = null
     var conditional: String? = null
 
-    /** Reads [file] and what it includes, however deep. [including] are the files being read above it. */
+    /** How many files were read: a file included from several places counts each time. */
+    private var files = 0
+
+    /**
+     * Reads [file] and what it includes, however deep. [including] are the files being read above it. Past
+     * [MOST_CONFIGURATION_FILES] it fails, and doesn't answer from what it read so far: an app has a handful.
+     */
     fun read(file: File, including: Set<File> = emptySet()) {
+        if (++files > MOST_CONFIGURATION_FILES) {
+            throw GradleException(
+                "Can't read the app's iOS deployment target: its configuration files include more than $MOST_CONFIGURATION_FILES " +
+                    "others, the last of them $file. Tell Core what it is: lokalSdkHost { ios { minimumVersion = " +
+                    "\"$CORE_IOS_MINIMUM\" } }, with the app's own target.",
+            )
+        }
         val chain = including + (runCatching { file.canonicalFile }.getOrNull() ?: file.absoluteFile)
         runCatching { file.readLines() }.getOrNull().orEmpty().forEach { line ->
             val included = INCLUDE.find(line)?.groupValues?.get(1)
@@ -170,6 +187,7 @@ private fun setting(body: String, key: String): String? =
     Regex("""\n\s*$key = ([^;]+);""").find(body)?.groupValues?.get(1)?.trim()?.trim('"')
 
 private const val GROUP_DEPTH = 20
+private const val MOST_CONFIGURATION_FILES = 100
 private const val ID = "[0-9A-Fa-f]{24}"
 private val OBJECT_ID = Regex(ID)
 private val IOS_VERSION = Regex("[0-9]+(\\.[0-9]+){0,2}")
