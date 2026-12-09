@@ -11,6 +11,8 @@ plugins {
 kotlin {
     jvmToolchain(17)
     compilerOptions {
+        // Core's own plugins use what the marker keeps from SDKs.
+        optIn.add("com.lokalapps.sdk.core.buildtools.CoreHostApi")
         jvmTarget.set(JvmTarget.JVM_11)
         languageVersion.set(KotlinVersion.KOTLIN_2_1)
         apiVersion.set(KotlinVersion.KOTLIN_2_1)

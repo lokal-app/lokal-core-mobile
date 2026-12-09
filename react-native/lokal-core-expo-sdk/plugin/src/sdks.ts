@@ -35,7 +35,6 @@ export const CORE_PROPERTIES = [
   'lokalBuildMode',
   'lokalConsumerRoot',
   'lokalIosProjectName',
-  'lokalIosMinimumVersion',
   'lokalCorePermissions',
   'lokal.core.apiCheck',
   'lokalApiCheckFromAppJson',

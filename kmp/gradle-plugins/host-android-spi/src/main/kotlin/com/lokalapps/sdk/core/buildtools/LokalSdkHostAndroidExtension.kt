@@ -9,5 +9,6 @@ open class LokalSdkHostAndroidExtension {
         registrations[group] = AndroidHostRegistration(group, contributors)
     }
 
+    @CoreAndroidHostApi
     fun registrations(): List<AndroidHostRegistration> = registrations.values.toList()
 }

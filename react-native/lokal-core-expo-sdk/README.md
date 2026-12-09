@@ -13,6 +13,10 @@ Each Lokal SDK's own React Native package (for example Calling's) builds on this
 
 ## Setup
 
+It needs Expo SDK 54 or later, and on iOS a deployment target of 15.1 or later, which is Expo 54's and 55's own minimum. It has native code, so it runs in a build of the app, not in Expo Go.
+
+Both minimums hold for the whole of a major version: only the next major can raise either.
+
 The package is on npm:
 
 ```bash
@@ -172,6 +176,19 @@ the<LokalSdkHostExtension>().calling {
 - **The Kotlin file** goes into the build script after Core's host plugin is applied: its imports at the top, the rest inside its own `run { }`, which starts with `val sdkPackageDir`, the SDK package's folder, for files the SDK ships next to its Kotlin (Payment's optional bridges). So the SDK's options come only from its block, and the file is plain Kotlin that an IDE can check. Core's host plugin is applied by ID from the buildscript classpath, so Gradle makes no `lokalSdkHost { calling { } }` shortcut there; reach the block through `the<LokalSdkHostExtension>()` and the SDK's own `calling { }` function, as above. The function lives in the SDK's host SPI jar, on the settings classpath, so the import resolves.
 - **Why it's pasted into the build script:** a separately applied script (`apply(from = …)`) can't see the SDK's classes.
 - **Order.** `@lokal-dev/react-native-core` must come first in `app.json`'s plugins; `withLokalSdk` fails clearly otherwise.
+- **The lowest iOS.** Core runs on iOS 15.1 and later, and keeps that number once, as `lokalCoreSdk.iosMinimum` in its `package.json`. An SDK's pod reads it there, so it never asks for less than Core, or for another number:
+
+  ```ruby
+  require 'json'
+  core = Dir.chdir(__dir__) { JSON.parse(File.read(`node --print "require.resolve('@lokal-dev/react-native-core/package.json')"`.strip)) }
+
+  Pod::Spec.new do |s|
+    s.platforms = { :ios => core['lokalCoreSdk']['iosMinimum'] }
+    # ...
+  end
+  ```
+
+  Core's host plugin reads the app's deployment target from its Xcode project at prebuild, and fails it for an app below Core's minimum. An SDK whose pod asked for more than the app has would be left out of the app by Expo, without a word, so an SDK's pod asks for Core's minimum and no more.
 - **Native code.** On Android, the SDK's Expo module depends on `project(':lokal-dev-react-native-core')`, which brings the Kotlin project and the JSON and JS helpers. On iOS, its podspec depends on the `LokalReactNativeCore` pod and adds the framework's search paths, like this package's `ios/LokalReactNativeCore.podspec`. Its Swift imports `LokalSdkKmp` and `LokalReactNativeCore`.
 - **Exports.** The iOS framework exports only Kotlin classes that an SDK's API uses. For example, `KotlinIllegalStateException` isn't there unless an API uses it; `KotlinThrowable` always is.
 
@@ -224,9 +241,8 @@ Calling is the example: `JsProviders` asks `calling.connectRequest` and `calling
 ## Troubleshooting
 
 - **`pod install` fails with "Unicode Normalization not appropriate for ASCII-8BIT".** CocoaPods on Ruby 3.4 needs a UTF-8 locale. Run `export LANG=en_US.UTF-8`, then prebuild again (or `cd ios && pod install`).
-- **iOS prebuild says it found no `IPHONEOS_DEPLOYMENT_TARGET`.** The Swift package uses the app's deployment target, read from the Xcode project Expo generated. Run prebuild again with `--clean`.
-- **A Kotlin change doesn't show up on iOS.** The scheme's pre-action rebuilds the framework. Check that the scheme you build has it (Edit Scheme ▸ Build ▸ Pre-actions), or run `npx expo prebuild` again.
-- **Android: `project ':lokal-kmp' is missing`.** The plugin isn't in `app.json`, or prebuild didn't run after adding it.
+- **iOS prebuild fails with "The app's iOS deployment target is …, and … needs iOS … or later".** Core runs on iOS 15.1 and later. Raise the app's target with the `expo-build-properties` plugin (`{ "ios": { "deploymentTarget": "15.1" } }`), then run prebuild again.
+- **The app fails at start with "its native module … isn't in this build of the app".** The app was built before the package was installed, or is running in Expo Go. Run `npx expo prebuild` and build the app again. On iOS, check that `pod install` lists `LokalReactNativeCore`.
 - **Android: `Cannot inline bytecode built with JVM target 21 into bytecode that is being built with JVM target 17`, in a `lokal-dev-*` module.** Something in the build gives Expo's modules one Java version and the Lokal modules another. With this version, the Lokal modules take theirs from the build; look for a rule in the app's Gradle files, or a config plugin, that sets a JVM target or toolchain for some modules only, and apply it to all or none.
 - **Android: `Circular referencing during evaluation for project ':app'`.** Prebuild again: `android/gradle.properties` needs `lokalSdkProjects=:lokal-kmp`, which this package writes. Without it, Core's Android host plugin configures every project the app depends on, and a library that waits for `:app` makes that circular.
 - **Android: `Lokal SDKs: :app ships ..., but Core didn't add its Android setup`.** An SDK module is in the app, but neither `:app` nor `:lokal-kmp` declares it: another project in the build does, or it comes in only through another library. Core didn't set it up, and the app would fail at runtime. The message names who declares it. Add the SDK through its own package in `app.json`, which declares it in `:lokal-kmp`, and prebuild again.

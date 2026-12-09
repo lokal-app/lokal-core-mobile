@@ -1,4 +1,4 @@
-import { type ConfigPlugin, IOSConfig, withDangerousMod, withXcodeProject, type XcodeProject } from 'expo/config-plugins';
+import { type ConfigPlugin, IOSConfig, withFinalizedMod, withXcodeProject, type XcodeProject } from 'expo/config-plugins';
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
@@ -11,13 +11,17 @@ import { type LokalSdk, mavenRepositories, readSdks, sdkProperties } from '../sd
  * On iOS, the KMP host builds on its own into one XCFramework. At prebuild this writes the app's copy of the host,
  * with each SDK's code, and the app's settings, and builds the framework once. Core's host plugin then adds the Swift package and the build pre-action to the
  * Xcode project, so later Xcode builds keep the framework up to date.
+ *
+ * It runs once every other change to the iOS project is written: Core's host plugin reads the app's deployment target
+ * from the Xcode project, and checks it against what Core and the SDKs need, so a target another plugin raises
+ * (expo-build-properties) has to be in the file by then.
  */
 export const withIosKmpHost: ConfigPlugin<{ useMavenLocal: boolean; permissions: string[]; nativeApiCheck?: ApiCheckMode }> = (config, { useMavenLocal, permissions, nativeApiCheck }) => {
   config = withXcodeProject(config, (config) => {
     excludeIntelSimulator(config.modResults, requireIosProjectName(config.modRequest.projectName));
     return config;
   });
-  return withDangerousMod(config, [
+  return withFinalizedMod(config, [
     'ios',
     async (config) => {
       const appRoot = config.modRequest.projectRoot;
@@ -31,7 +35,6 @@ export const withIosKmpHost: ConfigPlugin<{ useMavenLocal: boolean; permissions:
         renderIosSettings({
           appRoot,
           iosName,
-          minimumVersion: readDeploymentTarget(path.join(config.modRequest.platformProjectRoot, `${iosName}.xcodeproj`, 'project.pbxproj')),
           useMavenLocal,
           permissions,
           nativeApiCheck,
@@ -56,7 +59,6 @@ export const withIosKmpHost: ConfigPlugin<{ useMavenLocal: boolean; permissions:
 export function renderIosSettings(settings: {
   appRoot: string;
   iosName: string;
-  minimumVersion: string;
   useMavenLocal: boolean;
   permissions?: string[];
   nativeApiCheck?: ApiCheckMode;
@@ -65,7 +67,6 @@ export function renderIosSettings(settings: {
   return [
     `lokalConsumerRoot=${settings.appRoot}`,
     `lokalIosProjectName=${settings.iosName}`,
-    `lokalIosMinimumVersion=${settings.minimumVersion}`,
     `lokalCoreVersion=${CORE_SDK_VERSION}`,
     `lokalUseMavenLocal=${settings.useMavenLocal}`,
     `lokalMavenRepositories=${mavenRepositories(settings.appRoot, settings.sdks).join(',')}`,
@@ -75,26 +76,6 @@ export function renderIosSettings(settings: {
     ...sdkProperties(settings.sdks).map(([key, value]) => `${key}=${value}`),
     '',
   ].join('\n');
-}
-
-/** The app's iOS deployment target. The Swift package can't require more than the app supports. */
-export function readDeploymentTarget(pbxprojPath: string): string {
-  const targets = [...fs.readFileSync(pbxprojPath, 'utf8').matchAll(/IPHONEOS_DEPLOYMENT_TARGET = "?([0-9.]+)"?;/g)].map((m) => m[1]);
-  if (targets.length === 0) {
-    throw new Error(`withLokalCore: no IPHONEOS_DEPLOYMENT_TARGET in ${pbxprojPath}.`);
-  }
-  // The lowest one, so the package fits every target that links it.
-  return targets.sort((a, b) => compareVersions(a, b))[0];
-}
-
-function compareVersions(a: string, b: string): number {
-  const x = a.split('.').map(Number);
-  const y = b.split('.').map(Number);
-  for (let i = 0; i < Math.max(x.length, y.length); i++) {
-    const difference = (x[i] ?? 0) - (y[i] ?? 0);
-    if (difference !== 0) return difference;
-  }
-  return 0;
 }
 
 /** The framework has Apple Silicon simulator code only, so the app's simulator builds skip Intel. */

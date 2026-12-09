@@ -120,7 +120,7 @@ if (isIosBuild) {
         xcFrameworkName = frameworkName
         xcodeProject = consumerRoot.resolve("ios/$iosProjectName.xcodeproj").absolutePath
         infoPlist = consumerRoot.resolve("ios/$iosProjectName/Info.plist").absolutePath
-        minimumVersion = requiredProperty("lokalIosMinimumVersion")
+        // minimumVersion stays unset: the host plugin reads the app's deployment target from the Xcode project.
     }
 
     kotlin {

@@ -235,7 +235,7 @@ enqueue() {
 }
 
 # The last final release's tag is what the API is compared with. Without it here, the comparison passes for want of one.
-git fetch --quiet origin 'refs/tags/core-v*:refs/tags/core-v*' 'refs/tags/react-native-core-v*:refs/tags/react-native-core-v*' \
+git fetch --quiet origin 'refs/tags/core-v*:refs/tags/core-v*' \
     || fail "can't fetch the release tags from GitHub, or one here differs from GitHub's"
 
 release_commit=''

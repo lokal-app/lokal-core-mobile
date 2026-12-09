@@ -76,7 +76,9 @@ internal object AndroidPermissions : SystemPermissions {
         } finally {
             stop.close()
         }
-        if (unread) {
+        // Android's own full-screen page isn't the maker's: it opens when Android's setting went off after [unread] was
+        // read, and the maker's switch is still to be asked about.
+        if (unread && opened?.action != Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT) {
             // Only the maker's own pages name a component; Android's are opened by action. When none of the maker's
             // opened, the user got the app's page, which doesn't have the switch: that's reported, and they aren't
             // asked again either, since asking again would open the same page.

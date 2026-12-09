@@ -37,6 +37,16 @@ Read the diff. An added line is fine. A removed or changed line can only go into
 
 CI holds a change to that. It compares the files with those of the last final release, and stops a change that removed or changed a line, with what to do about it. Until 1.0.0 is released there's no final release to compare with, and the API may still change: a release candidate is there to show what's wrong.
 
+### What only Core uses
+
+Core is several modules, and some of what one module needs from another has to be public for that. It carries a marker, `@CoreModuleApi` in the permissions module, `@CoreHostApi` and `@CoreAndroidHostApi` in the Gradle plugins' modules, and isn't part of the public API: it isn't in the `api/` files, and can change in any release. An SDK or an app that uses it gets a compile error. That's safe because Core's modules are always used together at one version: the host plugins put the app's Core version on every Core module.
+
+Mark something only when nothing outside Core needs it. Marking what a release already had in its `api/` files removes those lines, which is a break like any other.
+
+### Data classes don't gain fields
+
+A new field changes a data class's constructor, `copy` and `componentN`, so it's a changed line, not an added one. The types an SDK's plugin describes its build with (`VendorPackage`, `SourceTarget`, `CommonMainDependency` and the rest of `HostContribution`, and `ModuleContribution`) are data classes: within a major version none gains a field. Add a new type beside it, and have Core's plugin handle both. A parameter with a default value is no way round it: it changes the compiled constructor too.
+
 ### Replacing something
 
 Keep the old thing working, marked as deprecated, and add the new one beside it: `@Deprecated` in Kotlin, a `/** @deprecated */` comment in the React Native package's TypeScript. Nothing was removed, so the change goes into the next minor version.
@@ -52,6 +62,13 @@ scripts/set-version.sh 2.0.0-dev
 ```
 
 Once 2.0.0 is out it's `3.0.0-dev`, and so on: CI's message has the one that applies. Between a placeholder and that major's final release (at `2.0.0-rc.1`, say) it's as before 1.0.0: the API may change, and CI refuses a placeholder. A `-dev` version only means "the next release is a major one, and the API may break". It's never released: the release sets a real version of that major over it.
+
+### What Core runs on
+
+What an app has to have to use Core is part of what it depends on, like the API, and the same check holds it (`scripts/check-api-since-release.sh`): a change that raises either of these fails in CI, unless it sets the next major's placeholder.
+
+- **iOS.** Core runs on iOS 15.1 and later, for the whole of a major version. The number is `CORE_IOS_MINIMUM`, in the host plugin's `IosHostConfiguration.kt`; the React Native package's `package.json` has a copy for its pod, and a test holds the two together. Raising it would stop an app on the earlier iOS from building, so it can only go into the next major version, set with the placeholder like any break. Lowering it breaks nobody, and can go into any release.
+- **Expo.** The React Native package supports Expo SDK 54 and later, for the whole of a major version. The number is the `expo` range in the package's `peerDependencies`. Raising it would stop an app on the earlier Expo from installing the package, so, like the iOS minimum, it can only go into the next major version.
 
 ### The version
 

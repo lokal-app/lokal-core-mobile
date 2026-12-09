@@ -11,8 +11,12 @@ Pod::Spec.new do |s|
   s.author = 'Lokal'
   s.homepage = 'https://getlokalapp.com'
   s.source = { :git => '' }
-  # ExpoModulesCore's minimum. Expo raises this pod to it anyway; its test target follows only this value.
-  s.platforms = { :ios => '16.4' }
+  # The lowest iOS Core runs on. Core's Gradle host plugin holds the number (CORE_IOS_MINIMUM) and checks the app's
+  # target against it; package.json has this copy for CocoaPods, which reads pods before any Gradle code runs, and a
+  # test holds the two together. An SDK's pod reads it here too (the README says how), so no pod asks for less than
+  # Core or for another number. Expo raises this pod to the app's target, so a later Expo with a higher minimum needs
+  # nothing here. A pod that asks for more than the app has is left out by Expo, without a word.
+  s.platforms = { :ios => package['lokalCoreSdk']['iosMinimum'] }
   s.swift_version = '5.9'
   s.static_framework = true
   s.dependency 'ExpoModulesCore'
@@ -31,7 +35,8 @@ Pod::Spec.new do |s|
   s.source_files = '**/*.swift'
   s.exclude_files = 'Tests/**/*.swift'
 
-  # The bridge's own unit tests. The test app adds them only when asked (LOKAL_POD_TESTS=1): see its Podfile plugin.
+  # The bridge's own unit tests, for an app that adds them (:testspecs => ['Tests']). Their target follows this pod's
+  # minimum above, not the app's: with an Expo that needs more, raise the test target where it's added.
   s.test_spec 'Tests' do |test|
     test.source_files = 'Tests/**/*.swift'
   end

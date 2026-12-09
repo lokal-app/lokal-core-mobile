@@ -12,6 +12,7 @@
     "directory": "react-native/lokal-core-expo-sdk"
   },
   "lokalCoreSdk": {
+    "iosMinimum": "15.1",
     "nativeVersion": "1.0.0-rc.3"
   },
   "main": "build/index.js",
@@ -43,7 +44,7 @@
     "prepack": "npm run build"
   },
   "peerDependencies": {
-    "expo": "*",
+    "expo": ">=54.0.0",
     "react-native": "*"
   },
   "devDependencies": {

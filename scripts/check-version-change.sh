@@ -131,10 +131,10 @@ MESSAGE
             released=$old
         else
             while IFS= read -r tag; do
-                tagged=${tag##*core-v}
+                tagged=${tag#core-v}
                 [[ $tagged =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
                 [ "$(line_of "$tagged")" != "$(line_of "$old")" ] || { released=$tagged; break; }
-            done < <(git tag --merged "$to" --list 'core-v*' 'react-native-core-v*')
+            done < <(git tag --merged "$to" --list 'core-v*')
         fi
         if [ -z "$released" ]; then
             cat <<MESSAGE
