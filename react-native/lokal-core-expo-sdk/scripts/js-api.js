@@ -24,8 +24,8 @@ const ENTRIES = [
 ];
 
 const HEADER = [
-  "// @lokal-app/react-native-core's JS API. `core` is the package itself, `plugin` is",
-  '// @lokal-app/react-native-core/plugin/build, for SDK packages\' config plugins.',
+  "// @lokal-dev/react-native-core's JS API. `core` is the package itself, `plugin` is",
+  '// @lokal-dev/react-native-core/plugin/build, for SDK packages\' config plugins.',
   '// Written by `npm run api:update`. Within a release line a line here is only ever added.',
 ];
 

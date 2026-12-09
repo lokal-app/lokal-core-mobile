@@ -7,7 +7,7 @@
 # The release scripts run it. Core and its React Native package share one version.
 set -euo pipefail
 
-PACKAGE='@lokal-app/react-native-core'
+PACKAGE='@lokal-dev/react-native-core'
 
 repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
 rn_dir="$repo_dir/react-native"

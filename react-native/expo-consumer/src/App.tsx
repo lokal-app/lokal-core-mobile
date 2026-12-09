@@ -1,4 +1,4 @@
-import { LokalCore, LokalLogger } from '@lokal-app/react-native-core';
+import { LokalCore, LokalLogger } from '@lokal-dev/react-native-core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 

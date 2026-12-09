@@ -5,8 +5,23 @@ name: Publish Core
 # Lokal's Maven repository (github.com/lokal-app/maven) to take the release. That repository checks every file's
 # signature before it publishes anything, so this workflow needs no permission there.
 #
+# Beside the build, the package job tests Core's React Native package, @lokal-dev/react-native-core <version>, and
+# packs it. The last job then publishes what was packed to npm. The package holds no Core artifacts, since an app's
+# build takes them from Lokal's Maven repository, so the job waits until Core <version> can be downloaded there
+# before it publishes.
+#
 # Run by hand (Actions > this workflow > Run workflow), on a branch or on a tag, it builds and signs the same archive
-# and keeps it with the run, for a look. Nothing is released or published: only a pushed tag does that.
+# and keeps it with the run, for a look, and tests and packs the package, kept with the run too. Nothing is released
+# or published: only a pushed tag does that.
+#
+# No npm token is kept here. npm trusts this workflow, by name, to publish the package ("trusted publishing"), and
+# records with each version the commit and the run that built it. That's set once, by an owner of the package on
+# npmjs.com: the package's Settings > Trusted publisher > GitHub Actions, with
+#   Organization or user: lokal-app     Repository: lokal-core-mobile     Workflow filename: publish-core.yml
+# and publishing allowed. npm checks none of it until a version is published, and a new setting that publishes nothing
+# for 2 days stops working and is made again. Renaming this file breaks it. npm sets it up only for a package it
+# already has, so the package's first version of all is published by hand, before any release from here:
+# scripts/release-core.sh refuses to start one while npm doesn't have the package.
 #
 # Needs these secrets: GPG_SIGNING_KEY (the armored private key), GPG_KEY_ID (the last 8 characters of its ID) and
 # GPG_KEY_PASSWORD. Lokal's Maven repository has the public half, in its keys/ folder.
@@ -16,7 +31,9 @@ on:
       - 'core-v*'
   workflow_dispatch:
 
-concurrency: publish-core
+# One run to a tag. Not one to the workflow: a run's last job waits up to an hour for the Maven repository, and the
+# release that replaces a failed one would wait behind it.
+concurrency: publish-core-${{ github.ref }}
 
 permissions:
   contents: read
@@ -93,7 +110,8 @@ jobs:
   # none of the project's code: it takes the archive the build job made.
   release:
     if: github.event_name == 'push'
-    needs: build
+    # The package's tests too: a release whose package can't be published stops before anything is out.
+    needs: [build, package]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -134,3 +152,156 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           # There's no checkout here for gh to read the repository from.
           GH_REPO: ${{ github.repository }}
+
+  # Tests the React Native package and packs it, with permission to read only: this job runs the package's code and
+  # its dependencies' install scripts. What it packs is what the npm job publishes, and on a run by hand it's kept
+  # with the run, for a look.
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PACKAGE: '@lokal-dev/react-native-core'
+    defaults:
+      run:
+        working-directory: react-native
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      pom: ${{ steps.package.outputs.pom }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Nothing is cached: a release is built from what the lock file names, fetched now.
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      # The package has Core's version, and takes Core at that version.
+      - name: Check the package is this commit's version
+        id: package
+        run: |
+          core="$(sed -n 's/^coreSdkVersion=//p' ../kmp/gradle.properties)"
+          version="$(node -p "require('./lokal-core-expo-sdk/package.json').version")"
+          native="$(node -p "require('./lokal-core-expo-sdk/package.json').lokalCoreSdk.nativeVersion")"
+          if [ "$version" != "$core" ] || [ "$native" != "$core" ]; then
+            echo "::error::Core is $core here, but the package is $version and takes Core $native. Set them together: scripts/set-version.sh."
+            exit 1
+          fi
+          # The npm job takes it as it is: a version, and nothing else.
+          if ! printf '%s' "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?'; then
+            echo "::error::The package's version isn't one like 1.2.3 or 1.2.3-rc.1."
+            exit 1
+          fi
+          . ../scripts/lokal-maven.sh
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "pom=$(core_pom_url "$version")" >> "$GITHUB_OUTPUT"
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Test
+        run: npm --workspace "$PACKAGE" test
+
+      # Prints what the package holds.
+      - name: Pack
+        run: npm pack --workspace "$PACKAGE" --pack-destination "$RUNNER_TEMP"
+
+      - name: Keep the package with this run
+        uses: actions/upload-artifact@v7
+        with:
+          name: react-native-package
+          path: ${{ runner.temp }}/lokal-dev-react-native-core-${{ steps.package.outputs.version }}.tgz
+          if-no-files-found: error
+
+  # Publishes the package the job above packed to npm, for a pushed tag only, once Core at this version can be
+  # downloaded. This job can sign in to npm as this workflow, so it runs none of the repository's code and installs
+  # nothing: it has no checkout, and publishing a packed file runs no script of the package's.
+  npm:
+    if: github.event_name == 'push'
+    needs: [release, package]
+    # Trusted publishing works from GitHub's own runners only.
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # One at a time, whatever the tag: the Publish step reads npm's "latest" and then sets it. And all of them wait
+    # their turn: by default a group keeps one job waiting, and a third release's would take the second's place.
+    concurrency:
+      group: publish-core-npm
+      queue: max
+    permissions:
+      id-token: write # lets npm check which repository and workflow is publishing
+    env:
+      PACKAGE: '@lokal-dev/react-native-core'
+      VERSION: ${{ needs.package.outputs.version }}
+      POM: ${{ needs.package.outputs.pom }}
+
+    steps:
+      # npm 11.5.1 is the first that publishes without a token, and it needs Node 22.14. Node 24 has both.
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      - name: Check npm can publish without a token
+        run: |
+          have="$(npm --version)"
+          if [ "$(printf '%s\n' 11.5.1 "$have" | sort -V | head -1)" != 11.5.1 ]; then
+            echo "::error::npm $have is older than 11.5.1, the first that publishes without a token."
+            exit 1
+          fi
+          echo "node $(node --version), npm $have"
+
+      - name: Fetch the package
+        uses: actions/download-artifact@v8
+        with:
+          name: react-native-package
+
+      # scripts/release-core.sh asks Lokal's Maven repository to take the release once the release job has made it.
+      # Until Core can be downloaded, the package would be one apps can't build.
+      - name: Wait until Core at this version can be downloaded
+        run: |
+          tries=0
+          until curl --silent --fail --head --location --output /dev/null "$POM"; do
+            tries=$((tries + 1))
+            if [ $tries -ge 240 ]; then
+              echo "::error::Core $VERSION can't be downloaded an hour on ($POM). Once it can, re-run this job."
+              exit 1
+            fi
+            sleep 15
+          done
+          echo "Found Core $VERSION: $POM"
+
+      # Run again after a failure further on, the version may be out already: npm takes a version once.
+      #
+      # A pre-release goes out as "next", and a final version as "latest": what "npm install" takes when no version
+      # is asked for. Unless npm has a later final version already: then this one is a fix to an earlier line, and
+      # "latest" stays where it is. npm guards that itself only when no tag is named, and it has to be named for a
+      # pre-release.
+      - name: Publish
+        run: |
+          if [ "$(npm view "$PACKAGE@$VERSION" version 2> /dev/null || true)" = "$VERSION" ]; then
+            echo "npm has $PACKAGE $VERSION already."
+            exit 0
+          fi
+          case "$VERSION" in
+            *-*) tag=next ;;
+            *)
+              # A failure to read npm stops the job here, to be run again: a guess could move "latest" back.
+              latest="$(npm view "$PACKAGE" dist-tags.latest 2> /dev/null)"
+              tag=latest
+              case "$latest" in
+                '' | *-*) ;;
+                *)
+                  if [ "$(printf '%s\n' "$latest" "$VERSION" | sort -V | tail -1)" != "$VERSION" ]; then
+                    tag="release-${VERSION%.*}"
+                  fi
+                  ;;
+              esac
+              ;;
+          esac
+          echo "Publishing $PACKAGE $VERSION as \"$tag\"."
+          npm publish "./lokal-dev-react-native-core-$VERSION.tgz" --tag "$tag" --access public

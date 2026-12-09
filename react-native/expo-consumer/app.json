@@ -18,7 +18,7 @@
       ]
     },
     "plugins": [
-      ["@lokal-app/react-native-core", { "useMavenLocal": true }]
+      ["@lokal-dev/react-native-core", { "useMavenLocal": true }]
     ]
   }
 }

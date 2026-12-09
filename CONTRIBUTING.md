@@ -14,7 +14,7 @@ cd kmp
 ```sh
 cd react-native
 npm install
-npm --workspace @lokal-app/react-native-core test
+npm --workspace @lokal-dev/react-native-core test
 ```
 
 `test` runs the Gradle plugins' tests and every module's common, Android and iOS simulator tests. Without a Mac, the iOS tests and the iOS half of the API check can't run (use `checkAndroidAbi` for the Android half); CI runs all of it when a pull request is merged.
@@ -30,7 +30,7 @@ cd kmp && ./gradlew updateKotlinAbi
 ```
 
 ```sh
-cd react-native && npm --workspace @lokal-app/react-native-core run api:update
+cd react-native && npm --workspace @lokal-dev/react-native-core run api:update
 ```
 
 Read the diff. An added line is fine. A removed or changed line can only go into the next major version.

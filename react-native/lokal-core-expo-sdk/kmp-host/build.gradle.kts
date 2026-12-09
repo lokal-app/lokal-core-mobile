@@ -94,7 +94,7 @@ val corePermissions = providers.gradleProperty("lokalCorePermissions").orNull.or
         // Gradle compiles build scripts as Kotlin 1.8, so values() rather than entries.
         CorePermission.values().find { it.name == name.uppercase() }
             ?: throw GradleException(
-                "@lokal-app/react-native-core: app.json's permissions has '$name'. " +
+                "@lokal-dev/react-native-core: app.json's permissions has '$name'. " +
                     "Known permissions: ${CorePermission.values().joinToString { it.name.lowercase() }}.",
             )
     }

@@ -52,7 +52,7 @@ type LokalInternal = { lokalSdks?: LokalSdk[]; pluginHistory?: Record<string, un
 
 /**
  * Adds an SDK to the app's one Kotlin project. An SDK's config plugin calls this.
- * `@lokal-app/react-native-core` must come before the SDK in app.json's plugins.
+ * `@lokal-dev/react-native-core` must come before the SDK in app.json's plugins.
  */
 export const withLokalSdk: ConfigPlugin<LokalSdk> = (config, sdk) => {
   const internal = (config._internal ?? {}) as LokalInternal;

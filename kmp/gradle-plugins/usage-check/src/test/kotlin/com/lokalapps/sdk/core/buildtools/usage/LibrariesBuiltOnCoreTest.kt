@@ -98,9 +98,9 @@ class LibrariesBuiltOnCoreTest {
             root.deleteRecursively()
         }
         val failure = withWayOut("Something is missing.", workaround = Workaround.APP_JSON)
-        assertTrue(failure.contains("☠️  DANGEROUS WORKAROUND: \"nativeApiCheck\": \"warn\" in @lokal-app/react-native-core's options in app.json builds the app anyway"), failure)
+        assertTrue(failure.contains("☠️  DANGEROUS WORKAROUND: \"nativeApiCheck\": \"warn\" in @lokal-dev/react-native-core's options in app.json builds the app anyway"), failure)
         val warning = dangerousWarning("Something is missing.", workaround = Workaround.APP_JSON)
         assertTrue(warning.contains("\"nativeApiCheck\": \"warn\" is a dangerous workaround\n"), warning)
-        assertTrue(warning.endsWith("Remove \"nativeApiCheck\": \"warn\" from @lokal-app/react-native-core's options in app.json once the app's Core or the SDK is fixed."), warning)
+        assertTrue(warning.endsWith("Remove \"nativeApiCheck\": \"warn\" from @lokal-dev/react-native-core's options in app.json once the app's Core or the SDK is fixed."), warning)
     }
 }

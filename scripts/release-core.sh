@@ -1,20 +1,25 @@
 #!/usr/bin/env bash
-# Releases Core to Lokal's Maven repository (scripts/lokal-maven.sh has its address).
+# Releases Core to Lokal's Maven repository (scripts/lokal-maven.sh has its address), and its React Native package,
+# @lokal-dev/react-native-core, to npm. The two share one version and one tag.
 #
 #   scripts/release-core.sh <version> [--dry-run]
 #
 # 1. Checks the git tree is clean and the repository doesn't have <version>, which can't be a -dev placeholder, and is
 #    of the line main's placeholder names when main has one. Checks Core's public API only grew since
 #    the last final release, unless <version> starts a new line (scripts/check-api-since-release.sh).
+#    Checks npm has the package, at another version: step 7 can only publish a package npm already has.
 # 2. Sets <version> everywhere Core keeps it (scripts/set-version.sh).
 # 3. Runs Core's checks: Gradle tests and ABI, then the React Native package's tests.
 # 4. Commits "Release Core <version>" on the branch release/core-v<version>, opens a pull request for it and puts it in
 #    main's merge queue, as any change to main goes. Waits for it to merge, then tags the merged commit
 #    core-v<version> and pushes the tag.
-# 5. Waits for .github/workflows/publish-core.yml, which the tag starts: it builds and signs the release with this
-#    repository's secrets and attaches it to a release on GitHub.
+# 5. Waits for the first two jobs of .github/workflows/publish-core.yml, which the tag starts: they build and sign the
+#    release with this repository's secrets and attach it to a release on GitHub.
 # 6. Starts the Maven repository's own "Add a release" workflow, which checks the release and publishes it, and waits
 #    until Core <version> can be downloaded.
+# 7. Waits for the workflow's last job, which was waiting for the same thing: it publishes the React Native package
+#    to npm, from GitHub and with no token (the top of publish-core.yml says how npm is told to trust it). Then checks
+#    npm has the version.
 #
 # Run it on main, up to date with GitHub and with nothing uncommitted. Needs gh 2.87.0 or later, signed in with write
 # access to both repositories and allowed to push release tags. No other credentials are needed here. A published
@@ -26,6 +31,7 @@
 # that's open is waited for, and one that's merged is tagged. Nothing on main or in the tags is done twice; step 6 is
 # started again, which is harmless: the Maven repository takes a version once and refuses it after. Stopped before
 # that, by a failed check, it leaves the version it set in the working tree, as a dry run does.
+# Stopped after step 6 started, with Core out and the workflow's run still going, it picks up at step 7.
 #
 # The pull request it follows is the one it made: opened by whoever runs this, at the commit it made, which it writes
 # down in this clone's git config. Another's, or one whose branch got more commits, is refused, so nothing else rides
@@ -34,13 +40,16 @@
 # Steps 5 and 6 can be run again by hand if one fails: re-run the failed workflow on GitHub, and for step 6
 #   gh workflow run add-release.yml --repo <the Maven repository's> -f repository=<this one> -f tag=core-v<version>
 #
-# Then release the React Native package at the same version: scripts/release-rn.sh <version>.
+# Step 7 too: if the npm job failed, fix the cause and re-run that job on GitHub. Core is out by then, and nothing
+# else is needed here.
 set -euo pipefail
 
 repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
 . "$repo_dir/scripts/lokal-maven.sh"
 
 MIN_GH_VERSION='2.87.0'
+PACKAGE='@lokal-dev/react-native-core'
+NPM_REGISTRY='https://registry.npmjs.org'
 
 fail() { echo "release: $*" >&2; exit 1; }
 step() { echo; echo "== $*"; }
@@ -85,11 +94,75 @@ line_of() {
     [[ $1 =~ ^([0-9]+)\.([0-9]+)\. ]]
     if [ "${BASH_REMATCH[1]}" = 0 ]; then echo "0.${BASH_REMATCH[2]}"; else echo "${BASH_REMATCH[1]}"; fi
 }
+# What npm answers for the package, or with /<version> for one version of it: 200 when it has it, 404 when it doesn't.
+# Asked of the registry as the Maven repository is, not through the npm command, whose warnings would come along.
+# Anyone can read npm: no sign-in.
+npm_status() {
+    curl --silent --location --output /dev/null --write-out '%{http_code}' "$NPM_REGISTRY/${PACKAGE/\//%2F}${1:-}" || true
+}
+# The package's version on npm: <version>, nothing when npm doesn't have it, and a failure when npm can't be read.
+on_npm() {
+    local status
+    status="$(npm_status "/$version")"
+    case $status in
+        200) echo "$version" ;;
+        404) ;;
+        *) fail "can't read $PACKAGE from $NPM_REGISTRY (HTTP $status)" ;;
+    esac
+}
+# Step 7: waits for a run of publish-core.yml to end, then for npm to list the version it published.
+#   wait_for_npm <run> <repository>
+wait_for_npm() {
+    local tries=0 npm_has
+    gh run watch "$1" --repo "$2" --exit-status > /dev/null \
+        || fail "Core $version is out, but the npm job of publish-core.yml failed: gh run view $1 --repo $2 --log-failed. Fix the cause and re-run that job there. Nothing more is needed here."
+    # npm lists a new version a little after it takes it.
+    while npm_has="$(on_npm)"; [ "$npm_has" != "$version" ]; do
+        tries=$((tries + 1))
+        [ $tries -lt 20 ] || fail "npm doesn't list $PACKAGE $version five minutes after the workflow published it. Look at https://www.npmjs.com/package/$PACKAGE"
+        sleep 15
+    done
+    echo
+    echo "Released Core $version at $MAVEN_REPOSITORY, and $PACKAGE $version: https://www.npmjs.com/package/$PACKAGE/v/$version"
+}
+# Assigned first: a failure to read npm stops the release here, which it wouldn't from inside a test.
+npm_has="$(on_npm)"
 # 200: published. 404: not published. Anything else: the repository can't be read, so nothing is known.
 status="$(curl --silent --head --location --output /dev/null --write-out '%{http_code}' "$core_pom" || true)"
 case $status in
-    404) echo "$MAVEN_REPOSITORY doesn't have Core $version yet." ;;
-    200) fail "Core $version is already published at $MAVEN_REPOSITORY. Versions can't be reused." ;;
+    404)
+        [ -z "$npm_has" ] || fail "npm already has $PACKAGE $version, though $MAVEN_REPOSITORY doesn't have Core $version. Versions can't be reused: release the next one."
+        echo "$MAVEN_REPOSITORY doesn't have Core $version yet, and npm doesn't have $PACKAGE $version."
+        # The workflow publishes with no token, which npm allows only for a package it already has. Found out at
+        # step 7, Core would be out with no package.
+        package_status="$(npm_status)"
+        case $package_status in
+            200) ;;
+            404)
+                first="npm doesn't have $PACKAGE at all yet, and the workflow can only publish a package npm already has. Publish its first version by hand, and name the workflow as its trusted publisher: the top of .github/workflows/publish-core.yml says how."
+                if $dry_run; then echo "A release would stop here: $first"; else fail "$first"; fi
+                ;;
+            *) fail "can't read $PACKAGE from $NPM_REGISTRY (HTTP $package_status)" ;;
+        esac
+        ;;
+    200)
+        [ -z "$npm_has" ] || fail "Core $version is already published at $MAVEN_REPOSITORY, and $PACKAGE $version on npm. Versions can't be reused."
+        # Core is out and the package isn't: a run of this script that was stopped after step 6. The workflow's npm
+        # job goes on by itself, so if its run is still going, this picks up at step 7.
+        going=''
+        if ! $dry_run; then
+            this_repository="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
+            going="$(gh run list --repo "$this_repository" --workflow publish-core.yml --event push --branch "$tag" --limit 1 \
+                --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' || true)"
+        fi
+        if [ -n "$going" ]; then
+            echo "Core $version is published at $MAVEN_REPOSITORY, and publish-core.yml's run for $tag is still going."
+            step "Waiting for GitHub to publish $PACKAGE $version to npm"
+            wait_for_npm "$going" "$this_repository"
+            exit 0
+        fi
+        fail "Core $version is published at $MAVEN_REPOSITORY, but npm doesn't have $PACKAGE $version. If the npm job of publish-core.yml's run for $tag failed, fix the cause and re-run that job on GitHub. A version from before the package was published this way is published by hand, once."
+        ;;
     *) fail "can't read $MAVEN_REPOSITORY (HTTP $status for $core_pom)" ;;
 esac
 
@@ -204,7 +277,7 @@ if [ -z "${pull_request:-}" ]; then
 
     step "Running Core's checks"
     (cd "$repo_dir/kmp" && ./gradlew test checkKotlinAbi --console=plain -q)
-    (cd "$repo_dir/react-native" && npm --workspace @lokal-app/react-native-core test > /dev/null) || fail "the React Native package's tests failed; run them in react-native/ to see why"
+    (cd "$repo_dir/react-native" && npm --workspace @lokal-dev/react-native-core test > /dev/null) || fail "the React Native package's tests failed; run them in react-native/ to see why"
     echo "Gradle tests, ABI check and package tests passed."
 
     if $dry_run; then
@@ -385,10 +458,34 @@ tag_run() {
     echo "$id"
 }
 
+# The workflow's last job publishes the React Native package once Core can be downloaded, which step 6 brings about.
+# So what's waited for here is its release job, not the whole run: waiting for the run would wait for itself.
+# Succeeds when the release job has. Returns 1 when it, or the run, ended any other way, and 2 when neither has ended
+# an hour on.
+wait_for_release_job() {
+    local state tries=0
+    while [ $tries -lt 240 ]; do
+        state="$(gh run view "$publish_run" --repo "$this_repository" --json status,jobs \
+            --jq '"\(.status) \([.jobs[] | select(.name == "release") | .conclusion] | first // "")"' 2> /dev/null || true)"
+        case $state in
+            *' success') return 0 ;;
+            *' failure' | *' cancelled' | *' skipped' | *' timed_out' | 'completed '*) return 1 ;;
+        esac
+        sleep 15
+        tries=$((tries + 1))
+    done
+    return 2
+}
+
 step "Waiting for GitHub to build and sign Core $version"
-run="$(tag_run)"
-gh run watch "$run" --repo "$this_repository" --exit-status > /dev/null \
-    || fail "publish-core.yml failed: gh run view $run --repo $this_repository --log-failed. Fix the cause, re-run it there, then run step 6 by hand (see the top of this script)."
+publish_run="$(tag_run)"
+waited=0
+wait_for_release_job || waited=$?
+case $waited in
+    0) ;;
+    2) fail "publish-core.yml hasn't made the release an hour on, and hasn't failed: gh run view $publish_run --repo $this_repository. Once its release job has passed, run this again: it goes on from here." ;;
+    *) fail "publish-core.yml didn't make the release: gh run view $publish_run --repo $this_repository --log-failed. Fix the cause, re-run it there, then run step 6 by hand (see the top of this script)." ;;
+esac
 echo "Built, signed and attached to the release $tag."
 
 # gh prints the address of the run it started, which ends in the run's ID: this release's run, and no other library's.
@@ -409,6 +506,7 @@ until curl --silent --fail --head --location --output /dev/null "$core_pom"; do
     sleep 15
 done
 
-echo
 echo "Core $version is published at $MAVEN_REPOSITORY."
-echo "Then, for the React Native package: scripts/release-rn.sh $version"
+
+step "Waiting for GitHub to publish $PACKAGE $version to npm"
+wait_for_npm "$publish_run" "$this_repository"
