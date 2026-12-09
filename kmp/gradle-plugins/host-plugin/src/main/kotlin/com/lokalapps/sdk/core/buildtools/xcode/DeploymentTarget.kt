@@ -68,7 +68,7 @@ private fun configurationFileSetting(text: String, body: String, pbxproj: File):
     // The folder that holds the .xcodeproj: what the project's own paths start from.
     val root = pbxproj.parentFile?.parentFile ?: return null
     val file = referencedFile(text, id, root)?.takeIf { it.isFile } ?: return null
-    val read = ConfigurationFile(configuration = setting(body, "name").orEmpty()).also { it.read(file, INCLUDE_DEPTH) }
+    val read = ConfigurationFile(configuration = setting(body, "name").orEmpty()).also { it.read(file) }
     return read.conditional ?: read.plain
 }
 
@@ -114,13 +114,17 @@ private class ConfigurationFile(private val configuration: String) {
     var plain: String? = null
     var conditional: String? = null
 
-    fun read(file: File, depth: Int) {
+    /** Reads [file] and what it includes, however deep. [including] are the files being read above it. */
+    fun read(file: File, including: Set<File> = emptySet()) {
+        val chain = including + (runCatching { file.canonicalFile }.getOrNull() ?: file.absoluteFile)
         runCatching { file.readLines() }.getOrNull().orEmpty().forEach { line ->
             val included = INCLUDE.find(line)?.groupValues?.get(1)
             if (included != null) {
-                // Beside the including file, unless it's written as an absolute path.
+                // Beside the including file, unless it's written as an absolute path. The extension may be left off.
                 val named = File(included).takeIf { it.isAbsolute } ?: File(file.parentFile, included)
-                if (depth > 0 && named.isFile) read(named, depth - 1)
+                val found = named.takeIf { it.isFile } ?: File("${named.path}.xcconfig").takeIf { named.extension.isEmpty() && it.isFile }
+                // A file that includes itself, directly or through others, is read once: Xcode refuses such a project.
+                if (found != null && (runCatching { found.canonicalFile }.getOrNull() ?: found.absoluteFile) !in chain) read(found, chain)
                 return@forEach
             }
             val (conditions, written) = ASSIGNMENT.find(line)?.destructured ?: return@forEach
@@ -166,7 +170,6 @@ private fun setting(body: String, key: String): String? =
     Regex("""\n\s*$key = ([^;]+);""").find(body)?.groupValues?.get(1)?.trim()?.trim('"')
 
 private const val GROUP_DEPTH = 20
-private const val INCLUDE_DEPTH = 5
 private const val ID = "[0-9A-Fa-f]{24}"
 private val OBJECT_ID = Regex(ID)
 private val IOS_VERSION = Regex("[0-9]+(\\.[0-9]+){0,2}")

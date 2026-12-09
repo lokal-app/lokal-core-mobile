@@ -193,6 +193,16 @@ ${appGroup?.let { """
             .configurationFile("app.xcconfig", "#include \"Shared.xcconfig\"\nIPHONEOS_DEPLOYMENT_TARGET = 17.4\n")
             .configurationFile("Shared.xcconfig", "IPHONEOS_DEPLOYMENT_TARGET = 16.0\n")
         assertEquals(AppDeploymentTarget.Version("17.4"), appDeploymentTarget(overridden))
+        // A long chain of includes is read to its end, and a name without its extension is that file.
+        var chained = pbxproj(projectDebug = "16.0", projectRelease = "16.0", appBasedOn = "app.xcconfig").configurationFile("app.xcconfig", "#include \"a1\"\n")
+        (1..7).forEach { chained = chained.configurationFile("a$it.xcconfig", "#include \"a${it + 1}\"\n") }
+        chained.configurationFile("a8.xcconfig", "IPHONEOS_DEPLOYMENT_TARGET = 15.1\n")
+        assertEquals(AppDeploymentTarget.Version("15.1"), appDeploymentTarget(chained))
+        // Files that include each other end, with what they set.
+        val circular = pbxproj(appBasedOn = "app.xcconfig")
+            .configurationFile("app.xcconfig", "IPHONEOS_DEPLOYMENT_TARGET = 16.2\n#include \"Other.xcconfig\"\n")
+            .configurationFile("Other.xcconfig", "#include \"app.xcconfig\"\n")
+        assertEquals(AppDeploymentTarget.Version("16.2"), appDeploymentTarget(circular))
         // An include written as an absolute path is that file, not one under the including file's folder.
         val shared = File(Files.createTempDirectory("lokal-shared").toFile(), "Base.xcconfig").apply { writeText("IPHONEOS_DEPLOYMENT_TARGET = 16.4\n") }
         val absolute = pbxproj(appBasedOn = "app.xcconfig").configurationFile("app.xcconfig", "#include \"${shared.absolutePath}\"\n")
