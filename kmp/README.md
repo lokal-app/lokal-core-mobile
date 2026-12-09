@@ -494,6 +494,7 @@ A `when` over a permission's settings needs no `else`, and a setting Core adds l
 Both shapes have `step.permission`.
 
 - **A maker's switch can be unreadable** on some Xiaomi and vivo ROM versions. Core then offers its page once without knowing whether it's off, so word that education as "make sure it's on", not "it's off".
+- **Not every Xiaomi or vivo phone has the switch.** It's kept by an app of the maker's (MIUI's Security, vivo's permission manager or i Manager). A phone without that app, such as vivo's international builds, has no switch and no page for it: Core offers no step there, and Android's own setting decides.
 - **More than one step:** a refused dialog leaves the settings page, and full screen on a Xiaomi or vivo phone can need Android's setting and then the maker's. Each `request` takes one, so the user's next tap takes the next. An app that wants one tap to carry on calls `request` again itself while it returns `DENIED` and the user agrees.
 - **A step left as it was** is offered again by the next `request`: the app decides whether to ask again, and how often.
 - **Leaving:** cancel the coroutine (a closed screen). A dialog or page already showing stays until the user answers it.

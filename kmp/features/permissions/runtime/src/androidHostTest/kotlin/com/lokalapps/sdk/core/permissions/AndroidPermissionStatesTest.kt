@@ -96,4 +96,14 @@ class AndroidPermissionStatesTest {
         assertEquals(false, vendorSwitchesAllow(true, false))
         assertEquals(false, vendorSwitchesAllow(null, false))
     }
+
+    @Test fun aSwitchThatCantBeReadIsUnknownOnlyWhereTheMakersAppIs() {
+        // Read: the app isn't asked about.
+        assertEquals(true, switchOnPhone(true) { error("not asked") })
+        assertEquals(false, switchOnPhone(false) { error("not asked") })
+        // Not read, on a phone with the maker's app: unknown.
+        assertEquals(null, switchOnPhone(null) { true })
+        // Not read, on a phone without it: there's no switch, so nothing is off.
+        assertEquals(true, switchOnPhone(null) { false })
+    }
 }
