@@ -68,6 +68,27 @@ for arg in "$@"; do
 done
 [ -n "$version" ] || fail "usage: scripts/release-core.sh <version> [--dry-run]"
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || fail "\"$version\" is not a version like 1.2.3 or 1.2.3-rc.1"
+# The form above is what the other scripts take, which read versions already in the files. This is where a new one is
+# typed, and Semantic Versioning takes less: no number may start with a 0 unless it is 0, and no part after the "-"
+# may be empty. Maven takes 1.0.0-rc.01 as typed. npm doesn't refuse it: it publishes it as 1.0.0-rc.1, with a
+# warning. So Core and its package would be out under two versions, or the package's would be one npm already has,
+# and that's found after the tag, when a version can't be used again.
+strict_version() {
+    local numbers=${1%%-*} rest='' part
+    [[ $1 != *-* ]] || rest=${1#*-}
+    local IFS=.
+    for part in $numbers; do
+        [[ $part =~ ^(0|[1-9][0-9]*)$ ]] || return 1
+    done
+    [[ $1 == *-* ]] || return 0
+    [[ $rest != .* && $rest != *. && $rest != *..* ]] || return 1
+    for part in $rest; do
+        # Only a part that is all digits is a number: rc-1 and 01a are names.
+        [[ $part =~ ^[0-9]+$ ]] || continue
+        [[ $part =~ ^(0|[1-9][0-9]*)$ ]] || return 1
+    done
+}
+strict_version "$version" || fail "\"$version\" isn't a version npm publishes as written: a number in it starts with 0, or a part after the \"-\" is empty. Write it like 1.2.3 or 1.2.3-rc.1"
 # A -dev version is the placeholder a change that breaks the API sets (scripts/check-version-change.sh). It says the
 # next release is a major one, and isn't one itself.
 if [[ $version == *-dev ]]; then
