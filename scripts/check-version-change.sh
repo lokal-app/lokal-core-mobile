@@ -195,11 +195,24 @@ MESSAGE
 
     # Only a release sets a real version, and a release changes nothing else: no other file, and in the files that
     # keep the version, no line but the ones scripts/set-version.sh writes. A line that went is one of those with
-    # the old version, and a line that came is one with the new. In the changelog nothing goes, and what comes is a
-    # final version's heading and the empty line before it.
+    # the old version, and a line that came is one with the new.
     others="$(git diff --name-only "$from" "$to" | grep -vxF "$(printf '%s\n' "${VERSION_FILES[@]}")" || true)"
     for file in "${VERSION_FILES[@]}"; do
-        stray="$(git diff --unified=0 "$from" "$to" -- "$file" | awk -v old="$old" -v new="$new" -v changelog="$([ "$file" != "$CHANGELOG" ] || echo 1)" '
+        if [ "$file" = "$CHANGELOG" ]; then
+            # The changelog is as it was, or, for a final version, exactly what scripts/release-core.sh makes of it:
+            # the version's heading, once, straight below "Unreleased". A heading anywhere else would leave the
+            # release's lines under "Unreleased".
+            git diff --quiet "$from" "$to" -- "$file" && continue
+            if [[ $new != *-* ]] && diff -q \
+                <(git show "$from:$file" 2> /dev/null | awk -v heading="## $new" '{ print } $0 == "## Unreleased" && !done { print ""; print heading; done = 1 }') \
+                <(git show "$to:$file" 2> /dev/null) > /dev/null; then
+                continue
+            fi
+            others="${others:+$others
+}$file, in more than a final version's heading below \"Unreleased\""
+            continue
+        fi
+        stray="$(git diff --unified=0 "$from" "$to" -- "$file" | awk -v old="$old" -v new="$new" '
             function version_line(line, version,    name, i) {
                 sub(/^[[:space:]]+/, "", line); sub(/,?[[:space:]]*$/, "", line)
                 if (line == "coreSdkVersion=" version) return 1
@@ -208,12 +221,8 @@ MESSAGE
                 return 0
             }
             /^(---|\+\+\+) / { next }
-            /^-/ { if (changelog || !version_line(substr($0, 2), old)) print }
-            /^\+/ {
-                line = substr($0, 2)
-                if (changelog) { if (new ~ /-/ || (line != "" && line != "## " new)) print }
-                else if (!version_line(line, new)) print
-            }
+            /^-/ { if (!version_line(substr($0, 2), old)) print }
+            /^\+/ { if (!version_line(substr($0, 2), new)) print }
         ')"
         [ -z "$stray" ] || others="${others:+$others
 }$file, in lines that aren't the version's"
