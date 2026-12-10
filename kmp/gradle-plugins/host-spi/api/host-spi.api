@@ -25,6 +25,9 @@ public final class com/lokalapps/sdk/core/buildtools/CommonMainDependency : com/
 	public fun toString ()Ljava/lang/String;
 }
 
+public abstract interface annotation class com/lokalapps/sdk/core/buildtools/CoreHostApi : java/lang/annotation/Annotation {
+}
+
 public final class com/lokalapps/sdk/core/buildtools/CorePermission : java/lang/Enum {
 	public static final field MICROPHONE Lcom/lokalapps/sdk/core/buildtools/CorePermission;
 	public final fun getArtifact ()Ljava/lang/String;
@@ -85,9 +88,12 @@ public class com/lokalapps/sdk/core/buildtools/IosHostConfiguration {
 	public final fun setXcodeProject (Ljava/lang/String;)V
 }
 
+public final class com/lokalapps/sdk/core/buildtools/IosHostConfigurationKt {
+	public static final field CORE_IOS_MINIMUM Ljava/lang/String;
+}
+
 public final class com/lokalapps/sdk/core/buildtools/IosHostPathsKt {
 	public static final fun resolveIosAppDirectory (Lorg/gradle/api/Project;Lcom/lokalapps/sdk/core/buildtools/IosHostConfiguration;)Ljava/io/File;
-	public static final fun resolvePbxproj (Lorg/gradle/api/Project;Ljava/lang/String;)Ljava/io/File;
 }
 
 public abstract interface class com/lokalapps/sdk/core/buildtools/LokalSdkHostAdapter {
@@ -96,7 +102,6 @@ public abstract interface class com/lokalapps/sdk/core/buildtools/LokalSdkHostAd
 
 public class com/lokalapps/sdk/core/buildtools/LokalSdkHostExtension {
 	public fun <init> ()V
-	public final fun contributions (Lcom/lokalapps/sdk/core/buildtools/HostTargets;)Ljava/util/List;
 	public final fun corePermissions ([Lcom/lokalapps/sdk/core/buildtools/CorePermission;)V
 	public final fun getCorePermissions ()Ljava/util/Set;
 	public final fun getIos ()Lcom/lokalapps/sdk/core/buildtools/IosHostConfiguration;

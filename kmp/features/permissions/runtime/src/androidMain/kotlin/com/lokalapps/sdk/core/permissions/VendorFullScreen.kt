@@ -3,6 +3,7 @@ package com.lokalapps.sdk.core.permissions
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Process
@@ -39,12 +40,24 @@ internal fun fullScreenVendor(manufacturer: String): FullScreenVendor = when (ma
 internal fun vendorSwitchesAllow(vararg switches: Boolean?): Boolean = switches.none { it == false }
 
 /**
+ * A maker's switch as the phone has it: [read] when it could be read. One that couldn't (null) is unknown on a phone
+ * with the maker's app that holds it, and isn't there at all on a phone without that app, such as vivo's international
+ * builds and Xiaomi's phones without MIUI: nothing can turn it off there, so it's as good as on.
+ */
+internal fun switchOnPhone(read: Boolean?, makerAppInstalled: () -> Boolean): Boolean? =
+    read ?: if (makerAppInstalled()) null else true
+
+/**
  * The switch Xiaomi and vivo add for showing a screen over the lock screen, which a full-screen screen such as an
  * incoming call needs. Their background pop-up switch isn't checked: a full-screen notification on an unlocked phone
  * shows as a heads-up instead. Neither maker documents the switch: Xiaomi's is an app op with its own code, read
  * through a hidden AppOpsManager method; vivo's is a row in its permission manager's provider. Each read falls back to
  * "unknown" rather than failing, and an unknown switch doesn't block, so Core may say GRANTED while the switch is off:
  * each unreadable switch is reported ([reportUnreadable]) to show which phones and ROM versions that happens on.
+ *
+ * Not every phone of theirs has the switch. It's kept by an app of the maker's (MIUI's Security, vivo's permission
+ * manager or i Manager), and on a phone without that app there's no switch and no page for it: [read] says on, and
+ * nothing is reported.
  */
 internal object VendorFullScreen {
     val vendor: FullScreenVendor by lazy { fullScreenVendor(Build.MANUFACTURER.orEmpty()) }
@@ -61,8 +74,9 @@ internal object VendorFullScreen {
         .also { if (!it) Log.i { "Full screen is off in ${vendor.name.lowercase()}'s own permission settings" } }
 
     /**
-     * Whether the user has been to the page of the maker's switch, which Core can't read, on this ROM build: from then
-     * on Core takes it as checked and stops asking. A ROM update can reset the maker's settings, so it's asked again then.
+     * Whether the user has been sent to the page of the maker's switch, which Core can't read, on this ROM build: from
+     * then on Core takes it as checked and stops asking. A ROM update can reset the maker's settings, so it's asked
+     * again then.
      */
     fun checked(context: Context): Boolean = try {
         checkedFile(context)?.takeIf { it.exists() }?.readText() == Build.VERSION.INCREMENTAL.orEmpty()
@@ -71,12 +85,12 @@ internal object VendorFullScreen {
         false
     }
 
-    /** Records that the user has been to the page of the maker's switch on this ROM build. */
+    /** Records that the user has been sent to the page of the maker's switch on this ROM build. */
     fun markChecked(context: Context) {
         val file = checkedFile(context) ?: return
         try {
             file.writeText(Build.VERSION.INCREMENTAL.orEmpty())
-            Log.i { "The user checked ${vendor.name.lowercase()}'s lock-screen switch, which Core can't read" }
+            Log.i { "The user was sent to check ${vendor.name.lowercase()}'s lock-screen switch, which Core can't read" }
         } catch (e: Exception) {
             Log.w { "Can't save that the lock-screen switch was checked: $e" }
         }
@@ -92,12 +106,44 @@ internal object VendorFullScreen {
         return File(context.noBackupFilesDir, "com.lokalapps.sdk.core.full_screen_checked.${switch.key}")
     }
 
-    /** The maker's switch: on, off, or null when it can't be read. True on other phones. */
-    fun read(context: Context): Boolean? = when (vendor) {
-        FullScreenVendor.XIAOMI -> xiaomiOp(context, XIAOMI_SHOW_WHEN_LOCKED)
-        FullScreenVendor.VIVO -> vivoSwitch(context, VIVO_LOCK_SCREEN)
-        FullScreenVendor.OTHER -> true
+    /**
+     * The maker's switch: on, off, or null when it can't be read. True on other phones, and on a phone of the maker's
+     * that doesn't have the switch ([switchOnPhone]).
+     */
+    fun read(context: Context): Boolean? {
+        val (switch, read) = when (vendor) {
+            FullScreenVendor.XIAOMI -> UnreadableSwitch.XIAOMI_SHOW_WHEN_LOCKED to xiaomiOp(context, XIAOMI_SHOW_WHEN_LOCKED)
+            FullScreenVendor.VIVO -> UnreadableSwitch.VIVO_LOCK_SCREEN to vivoSwitch(context, VIVO_LOCK_SCREEN)
+            FullScreenVendor.OTHER -> return true
+        }
+        return switchOnPhone(read.on) { makerAppInstalled(context) }.also { onPhone ->
+            when {
+                read.on != null -> Unit
+                onPhone == null -> reportUnreadable(switch, read.why, read.cause)
+                absent.add(switch) -> Log.i {
+                    "This ${vendor.name.lowercase()} phone has no lock-screen switch (${switch.key}): the app that keeps it isn't installed"
+                }
+            }
+        }
     }
+
+    /**
+     * Whether an app that keeps the maker's switch is on the phone: one of those its pages are in. Core's manifest
+     * lists them in <queries>, so Android 11 and newer answer. An answer that fails counts as installed, which leaves
+     * the switch unknown.
+     */
+    private fun makerAppInstalled(context: Context): Boolean =
+        settingsIntents(context.packageName).mapNotNull { it.component?.packageName }.distinct().any { maker ->
+            try {
+                context.packageManager.getPackageInfo(maker, 0)
+                true
+            } catch (e: PackageManager.NameNotFoundException) {
+                false
+            } catch (e: Exception) {
+                Log.w { "Can't tell whether $maker is installed: $e" }
+                true
+            }
+        }
 
     /** The maker's pages for its switches, the likeliest first. Empty on other phones. */
     fun settingsIntents(packageName: String): List<Intent> = when (vendor) {
@@ -118,51 +164,52 @@ internal object VendorFullScreen {
         FullScreenVendor.OTHER -> emptyList()
     }
 
-    /** Xiaomi's app op [op] for this app: on, off, or null when it can't be read. */
-    private fun xiaomiOp(context: Context, op: Int): Boolean? = try {
+    /** What reading a switch gave: [on], or null with [why] it couldn't be read. */
+    private class Read(val on: Boolean?, val why: String = "", val cause: Throwable? = null)
+
+    /** Xiaomi's app op [op] for this app: on, off, or why it can't be read. */
+    private fun xiaomiOp(context: Context, op: Int): Read = try {
         val ops = context.getSystemService(AppOpsManager::class.java)
         if (ops == null) {
-            reportUnreadable(UnreadableSwitch.XIAOMI_SHOW_WHEN_LOCKED, "no_app_ops")
-            null
+            Read(null, "no_app_ops")
         } else {
             val check = AppOpsManager::class.java.getMethod(
                 "checkOpNoThrow", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, String::class.java,
             )
-            (check.invoke(ops, op, Process.myUid(), context.packageName) as Int) == AppOpsManager.MODE_ALLOWED
+            Read((check.invoke(ops, op, Process.myUid(), context.packageName) as Int) == AppOpsManager.MODE_ALLOWED)
         }
     } catch (e: Exception) {
         // NoSuchMethodException when Android blocks the hidden method; anything else is the ROM's.
-        reportUnreadable(UnreadableSwitch.XIAOMI_SHOW_WHEN_LOCKED, if (e is NoSuchMethodException) "method_blocked" else "failed", e)
-        null
+        Read(null, if (e is NoSuchMethodException) "method_blocked" else "failed", e)
     }
 
-    /** vivo's switch in [table] for this app: on, off, or null when it can't be read. */
-    private fun vivoSwitch(context: Context, table: String): Boolean? = try {
+    /** vivo's switch in [table] for this app: on, off, or why it can't be read. */
+    private fun vivoSwitch(context: Context, table: String): Read = try {
         val rows = context.contentResolver.query(
             Uri.parse("content://$VIVO_PROVIDER/$table"), null, "pkgname = ?", arrayOf(context.packageName), null,
         )
         if (rows == null) {
-            reportUnreadable(UnreadableSwitch.VIVO_LOCK_SCREEN, "no_provider")
-            null
+            Read(null, "no_provider")
         } else {
             rows.use {
                 val column = it.getColumnIndex("currentstate")
                 when {
-                    column < 0 -> null.also { reportUnreadable(UnreadableSwitch.VIVO_LOCK_SCREEN, "no_column") }
-                    !it.moveToFirst() -> null.also { reportUnreadable(UnreadableSwitch.VIVO_LOCK_SCREEN, "no_row") }
+                    column < 0 -> Read(null, "no_column")
+                    !it.moveToFirst() -> Read(null, "no_row")
                     // 0 is allowed; anything else is off.
-                    else -> it.getInt(column) == 0
+                    else -> Read(it.getInt(column) == 0)
                 }
             }
         }
     } catch (e: Exception) {
-        // A SecurityException when vivo's provider refuses the read.
-        reportUnreadable(UnreadableSwitch.VIVO_LOCK_SCREEN, if (e is SecurityException) "refused" else "failed", e)
-        null
+        // A SecurityException when vivo's provider refuses the read. On a phone without vivo's permission manager,
+        // another app may answer at its address and not know the table.
+        Read(null, if (e is SecurityException) "refused" else "failed", e)
     }
 
-    /** The switches reported unreadable in this run. */
+    /** The switches reported unreadable in this run, and those found not to be on the phone. */
     private val reported: MutableSet<UnreadableSwitch> = ConcurrentHashMap.newKeySet()
+    private val absent: MutableSet<UnreadableSwitch> = ConcurrentHashMap.newKeySet()
 
     /**
      * Reports [switch] as unreadable, [why] (`no_app_ops`, `method_blocked`, `no_provider`, `no_column`, `no_row`,
@@ -184,8 +231,22 @@ internal object VendorFullScreen {
         ) { message }
     }
 
-    /** Tests reset it. */
-    internal fun resetReported() = reported.clear()
+    /**
+     * Reports that none of the maker's pages for its switch opened, on a phone that has the maker's app: the pages
+     * have other names on this ROM build. `full_screen_vendor_page_missing`, a non-fatal, with the phone's maker,
+     * model and ROM build.
+     */
+    internal fun reportPageMissing(device: () -> Map<String, String> = ::deviceKeys) {
+        Log.unexpected("full_screen_vendor_page_missing", mapOf("vendor" to vendor.name.lowercase()) + device()) {
+            "None of ${vendor.name.lowercase()}'s pages for its lock-screen switch opened. The user got the app's own page."
+        }
+    }
+
+    /** Tests reset them. */
+    internal fun resetReported() {
+        reported.clear()
+        absent.clear()
+    }
 
     /** The phone and its ROM build, from public fields: Xiaomi's and vivo's builds name their ROM version. */
     private fun deviceKeys(): Map<String, String> = mapOf(

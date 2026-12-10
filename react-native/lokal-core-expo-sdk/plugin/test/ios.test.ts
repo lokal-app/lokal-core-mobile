@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { readDeploymentTarget, renderIosSettings } from '../build/ios/withIosKmpHost';
+import { renderIosSettings } from '../build/ios/withIosKmpHost';
 import { CORE_SDK_VERSION, KMP_HOST_DIR } from '../build/options';
 
 test("the iOS settings file has the app, Core, the Maven folders and the SDKs' properties", () => {
@@ -22,13 +22,12 @@ test("the iOS settings file has the app, Core, the Maven folders and the SDKs' p
     fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name }));
     if (maven) fs.mkdirSync(path.join(dir, 'maven'));
   }
-  const text = renderIosSettings({ appRoot, iosName: 'Demo', minimumVersion: '16.4', useMavenLocal: false, sdks: [calling, payment] });
+  const text = renderIosSettings({ appRoot, iosName: 'Demo', useMavenLocal: false, sdks: [calling, payment] });
   assert.equal(
     text,
     [
       `lokalConsumerRoot=${appRoot}`,
       'lokalIosProjectName=Demo',
-      'lokalIosMinimumVersion=16.4',
       `lokalCoreVersion=${CORE_SDK_VERSION}`,
       'lokalUseMavenLocal=false',
       `lokalMavenRepositories=${path.join(appRoot, 'node_modules', '@lokal', 'payment', 'maven')}`,
@@ -68,14 +67,18 @@ test("the KMP host reads the Maven folders, then Maven Local, then Lokal's repos
   }
 });
 
-test('the deployment target is the lowest one in the project', () => {
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lokal-')), 'project.pbxproj');
-  fs.writeFileSync(file, 'IPHONEOS_DEPLOYMENT_TARGET = 16.4;\nIPHONEOS_DEPLOYMENT_TARGET = "15.10";\nIPHONEOS_DEPLOYMENT_TARGET = 15.2;\n');
-  assert.equal(readDeploymentTarget(file), '15.2');
-});
-
-test('a project without a deployment target fails clearly', () => {
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lokal-')), 'project.pbxproj');
-  fs.writeFileSync(file, '{}');
-  assert.throws(() => readDeploymentTarget(file), /no IPHONEOS_DEPLOYMENT_TARGET/);
+test("the pod's iOS minimum is Core's, kept in package.json and equal to the Kotlin constant", () => {
+  const packageRoot = path.join(__dirname, '..', '..');
+  const minimum = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8')).lokalCoreSdk.iosMinimum;
+  assert.match(minimum, /^[0-9]+(\.[0-9]+){0,2}$/);
+  // The pod reads it there, and nothing writes the number a second time in this package.
+  const podspec = fs.readFileSync(path.join(packageRoot, 'ios', 'LokalReactNativeCore.podspec'), 'utf8');
+  assert.match(podspec, /s\.platforms = \{ :ios => package\['lokalCoreSdk'\]\['iosMinimum'\] \}/);
+  // Core's Gradle host plugin holds the number, and checks apps against it. CocoaPods reads pods before any Gradle
+  // code runs, so the pod has this copy: the two must be the same.
+  const kotlin = fs.readFileSync(
+    path.join(packageRoot, '..', '..', 'kmp', 'gradle-plugins', 'host-spi', 'src', 'main', 'kotlin', 'com', 'lokalapps', 'sdk', 'core', 'buildtools', 'IosHostConfiguration.kt'),
+    'utf8',
+  );
+  assert.equal(/const val CORE_IOS_MINIMUM: String = "([0-9.]+)"/.exec(kotlin)?.[1], minimum);
 });

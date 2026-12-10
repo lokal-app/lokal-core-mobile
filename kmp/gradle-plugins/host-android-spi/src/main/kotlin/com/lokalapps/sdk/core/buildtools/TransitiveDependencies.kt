@@ -15,6 +15,7 @@ import org.gradle.api.artifacts.ProjectDependency
  *
  * Cross-project reads are not configuration-cache compatible, as in Payment SDK.
  */
+@CoreAndroidHostApi
 fun Project.transitiveSdkModules(group: String, wanted: Set<String>): Set<String> =
     SdkModuleWalk(this, group, wanted) { true }.apply { visit(this@transitiveSdkModules) }.found
 
@@ -26,6 +27,7 @@ fun Project.transitiveSdkModules(group: String, wanted: Set<String>): Set<String
  * script waits for the app, as `@notifee/react-native`'s does with `evaluationDependsOn(':app')`, then fails the build
  * with "Circular referencing during evaluation".
  */
+@CoreAndroidHostApi
 fun Project.sdkModulesInProjects(group: String, wanted: Set<String>, projectPaths: Collection<String>): Set<String> {
     val walk = SdkModuleWalk(this, group, wanted) { it in projectPaths }
     walk.visit(this)
@@ -91,6 +93,7 @@ private class SdkModuleWalk(
  * The Gradle property that names, comma-separated, the projects declaring the app's SDK modules, such as `:lokal-kmp`.
  * Core's Android host plugin then searches only those, with [sdkModulesInProjects].
  */
+@CoreAndroidHostApi
 const val SDK_PROJECTS_PROPERTY = "lokalSdkProjects"
 
 private const val CIRCULAR_EVALUATION = "Circular referencing during evaluation"

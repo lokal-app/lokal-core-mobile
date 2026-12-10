@@ -55,7 +55,7 @@ internal object AndroidPermissions : SystemPermissions {
             }
         }
         val back = CompletableDeferred<Unit>()
-        // A maker's switch Core can't read: once the user has been to its page, Core stops asking them to check it.
+        // A maker's switch Core can't read: once the user has been sent to its page, Core stops asking them to check it.
         val unread = permission == PermissionKind.FULL_SCREEN && fullScreenTarget(activity.application)?.read == false
         // A maker's page can be missing on some of its ROM versions, so each page is tried in turn.
         var failure: Exception? = null
@@ -76,8 +76,15 @@ internal object AndroidPermissions : SystemPermissions {
         } finally {
             stop.close()
         }
-        // Only the maker's own pages name a component; Android's are opened by action.
-        if (unread && opened?.component != null) VendorFullScreen.markChecked(activity.application)
+        // Android's own full-screen page isn't the maker's: it opens when Android's setting went off after [unread] was
+        // read, and the maker's switch is still to be asked about.
+        if (unread && opened?.action != Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT) {
+            // Only the maker's own pages name a component; Android's are opened by action. When none of the maker's
+            // opened, the user got the app's page, which doesn't have the switch: that's reported, and they aren't
+            // asked again either, since asking again would open the same page.
+            if (opened?.component == null) VendorFullScreen.reportPageMissing()
+            VendorFullScreen.markChecked(activity.application)
+        }
         return stateNow(permission)
     }
 

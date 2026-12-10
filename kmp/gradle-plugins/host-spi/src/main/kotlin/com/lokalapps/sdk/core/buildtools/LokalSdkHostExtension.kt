@@ -42,6 +42,7 @@ open class LokalSdkHostExtension {
     }
 
     /** Called by the host plugin once the complete host configuration is available. */
+    @CoreHostApi
     fun contributions(targets: HostTargets): List<ModuleContribution> =
         contributors.flatMap { (id, contribute) ->
             targets.contribute().onEach { module ->

@@ -134,10 +134,14 @@ abstract class DumpAndroidAbi : AndroidAbiTask() {
 
     @TaskAction fun dump() = withAbiTools { tools, loader ->
         val filtersType = Class.forName("org.jetbrains.kotlin.abi.tools.AbiFilters", true, loader)
-        val noFilters = filtersType.constructors.single().newInstance(emptySet<String>(), emptySet<String>(), emptySet<String>(), emptySet<String>())
+        // What marks API that only Core's own modules use. It's left out of the list, as each module's abiValidation
+        // block leaves it out of Kotlin's: Core's modules are always used at one version, so it can change in any release.
+        val coreOwn = setOf("com.lokalapps.sdk.core.permissions.CoreModuleApi")
+        // Included classes, excluded classes, included by annotation, excluded by annotation.
+        val filters = filtersType.constructors.single().newInstance(emptySet<String>(), emptySet<String>(), emptySet<String>(), coreOwn)
         val text = StringBuilder()
         tools.javaClass.getMethod("printJvmDump", Appendable::class.java, Iterable::class.java, filtersType)
-            .invoke(tools, text, classes.asFileTree.files, noFilters)
+            .invoke(tools, text, classes.asFileTree.files, filters)
         dump.get().asFile.writeText(text.toString())
     }
 }

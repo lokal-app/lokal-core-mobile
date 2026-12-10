@@ -54,7 +54,7 @@ for (const discovery of ['explicit', 'xcode'] as const) {
     const packageDir = path.join(appRoot, 'node_modules', sdk.name);
     fs.mkdirSync(packageDir, { recursive: true });
     fs.writeFileSync(path.join(packageDir, 'package.json'), JSON.stringify({ name: sdk.name }));
-    const text = renderIosSettings({ appRoot, iosName: 'Example App', minimumVersion: '16.4', useMavenLocal: false, sdks: [sdk] });
+    const text = renderIosSettings({ appRoot, iosName: 'Example App', useMavenLocal: false, sdks: [sdk] });
     // Comments, empty lines, and a final line without a newline are accepted.
     fs.writeFileSync(config, '# generated settings\n\nrepeat=first\nrepeat=last\nlokalBuildMode=fromfile\n' + text.trimEnd());
     const callerArgs = ['help', '-Pdemo.sdk=caller first', '--console=plain', '-Pdemo.sdk=caller last', '-PlokalBuildMode=caller'];
@@ -70,7 +70,7 @@ for (const discovery of ['explicit', 'xcode'] as const) {
     assert.equal(fs.existsSync(path.join(appRoot, '.lokal-kmp', 'host', 'never')), false);
 
     // Regeneration removes SDK settings instead of retaining an old value.
-    fs.writeFileSync(config, renderIosSettings({ appRoot, iosName: 'Example App', minimumVersion: '16.4', useMavenLocal: false, sdks: [] }));
+    fs.writeFileSync(config, renderIosSettings({ appRoot, iosName: 'Example App', useMavenLocal: false, sdks: [] }));
     assert.equal(gradleArgs(run(discovery)).some((arg) => arg.startsWith('-Pdemo.sdk=')), false);
   });
 }

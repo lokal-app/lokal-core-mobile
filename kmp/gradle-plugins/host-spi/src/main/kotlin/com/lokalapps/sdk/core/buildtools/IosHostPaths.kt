@@ -8,6 +8,7 @@ import java.io.File
  * Resolves a host-configured `.xcodeproj` bundle or its inner `project.pbxproj` to the readable
  * pbxproj file shared by project wiring, scheme discovery, and iOS app-directory resolution.
  */
+@CoreHostApi
 fun resolvePbxproj(project: Project, path: String): File {
     val target = project.file(path)
     val pbxproj = when {

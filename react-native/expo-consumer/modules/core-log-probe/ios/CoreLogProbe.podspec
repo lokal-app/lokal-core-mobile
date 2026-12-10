@@ -1,3 +1,9 @@
+require 'json'
+
+# Core's package.json, found from this folder as Node finds it: it holds the lowest iOS Core runs on, which is this
+# pod's too, as it is every SDK's.
+core = Dir.chdir(__dir__) { JSON.parse(File.read(`node --print "require.resolve('@lokal-dev/react-native-core/package.json')"`.strip)) }
+
 Pod::Spec.new do |s|
   s.name = 'CoreLogProbe'
   s.version = '0.0.1'
@@ -7,7 +13,7 @@ Pod::Spec.new do |s|
   s.author = 'Lokal'
   s.homepage = 'https://getlokalapp.com'
   s.source = { :git => '' }
-  s.platforms = { :ios => '15.1' }
+  s.platforms = { :ios => core['lokalCoreSdk']['iosMinimum'] }
   s.swift_version = '5.9'
   s.static_framework = true
   s.dependency 'ExpoModulesCore'

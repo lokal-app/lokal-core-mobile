@@ -105,8 +105,23 @@ function stepFrom<P extends Permission>(json: string | null): PermissionStep<P> 
   return json == null ? null : (JSON.parse(json) as PermissionStep<P>);
 }
 
-const loggerModule = requireNativeModule<LokalCoreLoggerModule>('LokalCoreLogger');
-const coreModule = requireNativeModule<LokalCoreModule>('LokalCore');
+/** One of the package's native modules. An app built without it fails here, saying how that happens. */
+function nativeModule<T>(name: string): T {
+  try {
+    return requireNativeModule<T>(name);
+  } catch (error) {
+    throw new Error(
+      `@lokal-dev/react-native-core: its native module ${name} isn't in this build of the app. ` +
+        'The package has native code, so it needs a build of the app made after it was installed ' +
+        '(npx expo prebuild, then a native build), and can\'t run in Expo Go. ' +
+        'On iOS, check that pod install lists LokalReactNativeCore. ' +
+        `(${error instanceof Error ? error.message : String(error)})`,
+    );
+  }
+}
+
+const loggerModule = nativeModule<LokalCoreLoggerModule>('LokalCoreLogger');
+const coreModule = nativeModule<LokalCoreModule>('LokalCore');
 
 /**
  * A logger written in JS, for every Lokal SDK in the app.

@@ -53,4 +53,17 @@ class VendorSwitchReportTest {
         VendorFullScreen.reportUnreadable(UnreadableSwitch.VIVO_LOCK_SCREEN, "no_row", device = device)
         assertEquals(listOf("app_op_10020", "control_locked_screen_action"), events.map { (it as Map<*, *>)["switch"] })
     }
+
+    @Test fun aMissingPageIsReportedWithThePhonesRom() {
+        VendorFullScreen.reportPageMissing(device)
+        assertEquals<List<Any>>(
+            listOf(
+                mapOf(
+                    "event" to "full_screen_vendor_page_missing", "vendor" to VendorFullScreen.vendor.name.lowercase(),
+                    "manufacturer" to "Xiaomi", "rom_incremental" to "OS2.0.1.0",
+                ),
+            ),
+            events,
+        )
+    }
 }
