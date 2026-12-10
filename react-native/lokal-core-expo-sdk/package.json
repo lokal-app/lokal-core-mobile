@@ -1,6 +1,6 @@
 {
   "name": "@lokal-dev/react-native-core",
-  "version": "1.0.0-rc.3",
+  "version": "1.0.0-rc.4",
   "license": "Apache-2.0",
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",
@@ -13,7 +13,7 @@
   },
   "lokalCoreSdk": {
     "iosMinimum": "15.1",
-    "nativeVersion": "1.0.0-rc.3"
+    "nativeVersion": "1.0.0-rc.4"
   },
   "main": "build/index.js",
   "types": "build/index.d.ts",
