@@ -5,13 +5,15 @@
 # host project in the app. On iOS, prebuild also builds Core's Kotlin framework for the app, which reads the
 # template's Xcode project; that needs a Mac. It doesn't build the app.
 #
-#   scripts/check-expo-sdks.sh                       every SDK from the lowest supported to the test app's
-#   scripts/check-expo-sdks.sh --lowest-and-newest   those two only
-#   scripts/check-expo-sdks.sh 54 55                 these SDKs
+#   scripts/check-expo-sdks.sh             every SDK from the lowest supported to the test app's
+#   scripts/check-expo-sdks.sh --lowest    the lowest only
+#   scripts/check-expo-sdks.sh --newest    the newest only
+#   scripts/check-expo-sdks.sh 54 55       these SDKs
 #
 # The lowest is the `expo` range in package.json. The test app (../expo-consumer) is on the newest. CI checks those
-# two when a change merges: the lowest is where using something new breaks, and the newest is where Expo's template
-# changed last. A release checks them all, before it sets its version (scripts/release-core.sh).
+# two when a change merges, each in a job of its own: the lowest is where using something new breaks, and the newest
+# is where Expo's template changed last. A release checks them all, before it sets its version
+# (scripts/release-core.sh).
 #
 # The framework is built from Core in Lokal's Maven repository, at the package's version. The pull request that
 # releases a version sets it before it's published, and a Linux machine can't build for iOS: in both cases iOS is
@@ -24,13 +26,13 @@ consumer="$package/../expo-consumer"
 
 major() { node -p "(/\\d+/.exec(require('$1').$2) || [])[0] || ''"; }
 
-if [ "$#" -gt 0 ] && [ "$1" != --lowest-and-newest ]; then
+usage() { echo "usage: scripts/check-expo-sdks.sh [--lowest | --newest | <sdk>...]" >&2; exit 2; }
+
+if [ "$#" -gt 0 ] && [[ $1 != --* ]]; then
   sdks=("$@")
-  for sdk in "${sdks[@]}"; do
-    [[ $sdk =~ ^[0-9]+$ ]] || { echo "usage: scripts/check-expo-sdks.sh [--lowest-and-newest | <sdk>...]" >&2; exit 2; }
-  done
+  for sdk in "${sdks[@]}"; do [[ $sdk =~ ^[0-9]+$ ]] || usage; done
 else
-  [ "$#" -le 1 ] || { echo "usage: scripts/check-expo-sdks.sh [--lowest-and-newest | <sdk>...]" >&2; exit 2; }
+  [ "$#" -le 1 ] || usage
   lowest="$(major "$package/package.json" peerDependencies.expo)"
   newest="$(major "$consumer/package.json" dependencies.expo)"
   if [ -z "$lowest" ] || [ -z "$newest" ] || [ "$lowest" -gt "$newest" ]; then
@@ -38,12 +40,12 @@ else
     exit 1
   fi
   sdks=()
-  if [ "$#" = 1 ]; then
-    sdks=("$lowest")
-    [ "$lowest" = "$newest" ] || sdks+=("$newest")
-  else
-    for ((sdk = lowest; sdk <= newest; sdk++)); do sdks+=("$sdk"); done
-  fi
+  case "${1:-}" in
+    '') for ((sdk = lowest; sdk <= newest; sdk++)); do sdks+=("$sdk"); done ;;
+    --lowest) sdks=("$lowest") ;;
+    --newest) sdks=("$newest") ;;
+    *) usage ;;
+  esac
 fi
 
 platform=all
