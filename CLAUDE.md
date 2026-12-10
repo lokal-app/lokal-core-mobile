@@ -21,7 +21,7 @@ From `react-native/`:
 npm --workspace @lokal-dev/react-native-core test
 ```
 
-From `react-native/lokal-core-expo-sdk/`, on a Mac: `swift test` (the bridge's Swift tests) and `scripts/check-expo-sdks.sh` (installs and prebuilds the package on each Expo SDK it supports). The package's Kotlin (`kmp-host/`) is built and tested against this repository's Core by `kmp/react-native-host-tests`, in `./gradlew test`.
+From `react-native/lokal-core-expo-sdk/`, on a Mac: `swift test` (the bridge's Swift tests) and `scripts/check-expo-sdks.sh` (installs and prebuilds the package on each Expo SDK it supports; CI runs it with `--lowest-and-newest`, and the release script runs it for them all, before it sets the version). The package's Kotlin (`kmp-host/`) is built and tested against this repository's Core by `kmp/react-native-host-tests`, in `./gradlew test`.
 
 ## Release
 

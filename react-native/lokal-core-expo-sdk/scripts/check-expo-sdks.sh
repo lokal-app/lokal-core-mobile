@@ -5,10 +5,13 @@
 # host project in the app. On iOS, prebuild also builds Core's Kotlin framework for the app, which reads the
 # template's Xcode project; that needs a Mac. It doesn't build the app.
 #
-#   scripts/check-expo-sdks.sh          every SDK from the lowest supported to the test app's
-#   scripts/check-expo-sdks.sh 54 55    these SDKs
+#   scripts/check-expo-sdks.sh                       every SDK from the lowest supported to the test app's
+#   scripts/check-expo-sdks.sh --lowest-and-newest   those two only
+#   scripts/check-expo-sdks.sh 54 55                 these SDKs
 #
-# The lowest is the `expo` range in package.json. The test app (../expo-consumer) is on the newest.
+# The lowest is the `expo` range in package.json. The test app (../expo-consumer) is on the newest. CI checks those
+# two when a change merges: the lowest is where using something new breaks, and the newest is where Expo's template
+# changed last. A release checks them all, before it sets its version (scripts/release-core.sh).
 #
 # The framework is built from Core in Lokal's Maven repository, at the package's version. The pull request that
 # releases a version sets it before it's published, and a Linux machine can't build for iOS: in both cases iOS is
@@ -21,9 +24,13 @@ consumer="$package/../expo-consumer"
 
 major() { node -p "(/\\d+/.exec(require('$1').$2) || [])[0] || ''"; }
 
-if [ "$#" -gt 0 ]; then
+if [ "$#" -gt 0 ] && [ "$1" != --lowest-and-newest ]; then
   sdks=("$@")
+  for sdk in "${sdks[@]}"; do
+    [[ $sdk =~ ^[0-9]+$ ]] || { echo "usage: scripts/check-expo-sdks.sh [--lowest-and-newest | <sdk>...]" >&2; exit 2; }
+  done
 else
+  [ "$#" -le 1 ] || { echo "usage: scripts/check-expo-sdks.sh [--lowest-and-newest | <sdk>...]" >&2; exit 2; }
   lowest="$(major "$package/package.json" peerDependencies.expo)"
   newest="$(major "$consumer/package.json" dependencies.expo)"
   if [ -z "$lowest" ] || [ -z "$newest" ] || [ "$lowest" -gt "$newest" ]; then
@@ -31,7 +38,12 @@ else
     exit 1
   fi
   sdks=()
-  for ((sdk = lowest; sdk <= newest; sdk++)); do sdks+=("$sdk"); done
+  if [ "$#" = 1 ]; then
+    sdks=("$lowest")
+    [ "$lowest" = "$newest" ] || sdks+=("$newest")
+  else
+    for ((sdk = lowest; sdk <= newest; sdk++)); do sdks+=("$sdk"); done
+  fi
 fi
 
 platform=all
@@ -62,9 +74,8 @@ echo "Packing the package"
 (cd "$package" && npm pack --silent --pack-destination "$work" > /dev/null)
 tarball="$(ls "$work"/*.tgz)"
 
+# The apps first, one at a time: npx puts create-expo-app in a folder they'd all write to at once.
 for sdk in "${sdks[@]}"; do
-  echo
-  echo "Expo SDK $sdk"
   app="$work/app$sdk"
   (cd "$work" && npx --yes create-expo-app@latest "app$sdk" --template "blank-typescript@sdk-$sdk" --no-install --yes > /dev/null)
 
@@ -78,9 +89,30 @@ for sdk in "${sdks[@]}"; do
     config.expo.plugins = [...(config.expo.plugins || []), "@lokal-dev/react-native-core"];
     fs.writeFileSync(file, JSON.stringify(config, null, 2));
   ' "$app"
+done
 
-  # With the app's own dependencies. npm fails here if the package's peerDependencies refuse this Expo.
-  (cd "$app" && npm install --no-audit --no-fund --silent "$tarball")
+# Then every app's packages at the same time, which is most of the wait. With the app's own dependencies: npm fails
+# here if the package's peerDependencies refuse this Expo.
+echo "Installing in a new app on Expo SDK ${sdks[*]}"
+installs=()
+for sdk in "${sdks[@]}"; do
+  (cd "$work/app$sdk" && npm install --no-audit --no-fund --silent "$tarball" > "$work/install$sdk.log" 2>&1) &
+  installs+=("$!")
+done
+failed=false
+for i in "${!sdks[@]}"; do
+  if ! wait "${installs[$i]}"; then
+    echo "Expo SDK ${sdks[$i]}: npm couldn't install the package:" >&2
+    cat "$work/install${sdks[$i]}.log" >&2
+    failed=true
+  fi
+done
+! $failed || exit 1
+
+for sdk in "${sdks[@]}"; do
+  echo
+  echo "Expo SDK $sdk"
+  app="$work/app$sdk"
   installed="$(major "$app/node_modules/expo/package.json" version)"
   if [ "$installed" != "$sdk" ]; then
     echo "Expo's template for SDK $sdk installed Expo $installed." >&2

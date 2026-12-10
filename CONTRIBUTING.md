@@ -26,7 +26,7 @@ swift test
 scripts/check-expo-sdks.sh
 ```
 
-`swift test` runs the bridge's Swift unit tests. The script installs the package in a new app on each Expo SDK it supports and runs `expo prebuild` there; it takes a few minutes. The Kotlin the package puts in an app is built and tested with Core, by `./gradlew test` (the `react-native-host-tests` module).
+`swift test` runs the bridge's Swift unit tests. The script installs the package in a new app on each Expo SDK it supports and runs `expo prebuild` there; it takes a few minutes. CI runs it for the lowest and the newest SDK (`--lowest-and-newest`), and a release runs it for them all. The Kotlin the package puts in an app is built and tested with Core, by `./gradlew test` (the `react-native-host-tests` module).
 
 ## The public API
 

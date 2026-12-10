@@ -135,7 +135,8 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      # The package as npm would publish it, installed and prebuilt in a new app on every Expo SDK it supports, from
-      # the lowest (the package's peerDependencies) to the test app's. The script says what that shows.
-      - name: Check each supported Expo SDK
-        run: lokal-core-expo-sdk/scripts/check-expo-sdks.sh
+      # The package as npm would publish it, installed and prebuilt in a new app on the lowest Expo SDK it supports
+      # (its peerDependencies) and on the newest (the test app's). The script says what that shows. A release checks
+      # the ones between too.
+      - name: Check the lowest and the newest Expo SDK
+        run: lokal-core-expo-sdk/scripts/check-expo-sdks.sh --lowest-and-newest
