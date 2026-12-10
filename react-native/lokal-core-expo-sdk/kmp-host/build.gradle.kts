@@ -120,7 +120,9 @@ if (isIosBuild) {
         xcFrameworkName = frameworkName
         xcodeProject = consumerRoot.resolve("ios/$iosProjectName.xcodeproj").absolutePath
         infoPlist = consumerRoot.resolve("ios/$iosProjectName/Info.plist").absolutePath
-        // minimumVersion stays unset: the host plugin reads the app's deployment target from the Xcode project.
+        // Unset unless app.json's ios.minimumVersion gives it: the host plugin reads the app's deployment target from
+        // the Xcode project.
+        minimumVersion = providers.gradleProperty("lokalIosMinimumVersion").orNull?.takeIf { it.isNotBlank() }
     }
 
     kotlin {

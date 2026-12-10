@@ -19,9 +19,16 @@ export type LokalCorePluginProps = {
    * have. It reaches both builds as `lokal.core.apiCheck`. "warn" is as dangerous here: the app crashes at that code.
    */
   nativeApiCheck?: unknown;
+  /**
+   * Settings for the iOS build, all of them optional, as `lokalSdkHost { ios { } }` is in a native app.
+   * `{ "minimumVersion": "16.0" }`: the app's iOS deployment target, for an app whose Xcode project Core can't read
+   * it from. Core's host plugin then takes it as given, as `lokalSdkHost { ios { minimumVersion } }` does in a native
+   * app. Leave it out otherwise: the project says it, and a number written here can fall behind the project's.
+   */
+  ios?: unknown;
 };
 
-type PackageJson = { name: string; version: string; lokalCoreSdk?: { nativeVersion?: unknown } };
+type PackageJson = { name: string; version: string; lokalCoreSdk?: { nativeVersion?: unknown; iosMinimum?: unknown } };
 
 // Compiled to plugin/build, at the same depth as plugin/src.
 export const pkg: PackageJson = JSON.parse(
@@ -76,6 +83,50 @@ export function readPermissions(value: unknown): string[] {
     throw new Error('withLokalCore: permissions must be a list of names, such as ["microphone"].');
   }
   return [...new Set(value.map((name: string) => name.toUpperCase()))];
+}
+
+/** The Gradle property the KMP host reads app.json's `ios.minimumVersion` from. */
+export const IOS_MINIMUM_VERSION_PROPERTY = 'lokalIosMinimumVersion';
+
+/**
+ * app.json's `ios.minimumVersion`, or nothing when it's left out. It has to be a version Core runs on ([coreMinimum],
+ * the package's `lokalCoreSdk.iosMinimum`): Core's host plugin would refuse a lower one, in a native app's words.
+ */
+export function readIosMinimumVersion(value: unknown, coreMinimum: unknown = pkg.lokalCoreSdk?.iosMinimum): string | undefined {
+  if (value === undefined) return undefined;
+  const unknownKeys = typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? Object.keys(value).filter((key) => key !== 'minimumVersion')
+    : undefined;
+  if (unknownKeys === undefined || unknownKeys.length > 0) {
+    throw new Error(
+      'withLokalCore: ios must be an object, such as { "minimumVersion": "16.0" }' +
+        (unknownKeys?.length ? `: it has ${unknownKeys.map((key) => `"${key}"`).join(', ')}, and the only setting it takes is "minimumVersion".` : '.'),
+    );
+  }
+  const version = (value as { minimumVersion?: unknown }).minimumVersion;
+  if (version === undefined) return undefined;
+  if (typeof version !== 'string' || !/^[0-9]+(\.[0-9]+){0,2}$/.test(version)) {
+    throw new Error('withLokalCore: ios.minimumVersion must be a version in quotes, such as "16.0": the app\'s iOS deployment target.');
+  }
+  if (typeof coreMinimum !== 'string') throw new Error('withLokalCore: package.json must declare lokalCoreSdk.iosMinimum.');
+  if (compareVersions(version, coreMinimum) < 0) {
+    throw new Error(
+      `withLokalCore: ios.minimumVersion is ${version}, and Lokal Core needs iOS ${coreMinimum} or later. ` +
+        `Raise the app's deployment target and this option to ${coreMinimum}, or leave the option out when the app's Xcode project says it.`,
+    );
+  }
+  return version;
+}
+
+/** Orders versions as numbers, part by part: 15.10 is later than 15.2, and 16 is 16.0. */
+function compareVersions(a: string, b: string): number {
+  const x = a.split('.').map(Number);
+  const y = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const difference = (x[i] ?? 0) - (y[i] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
 }
 
 /** Core's settings plugin: the first line of every host's settings `plugins { }` block. */

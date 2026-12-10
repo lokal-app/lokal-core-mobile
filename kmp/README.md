@@ -112,7 +112,7 @@ What Core reads is the app target's own setting, then the configuration file (`.
 - **It stops and asks for `minimumVersion`** when the setting isn't a plain version (`$(MIN_IOS)`), is written for some SDKs only (`IPHONEOS_DEPLOYMENT_TARGET[sdk=iphoneos*]`), or sits behind more than 100 configuration files.
 - **It doesn't see** a configuration file kept in a folder that Xcode 16 keeps in step with the disk, or a setting given on the `xcodebuild` command line. It goes on to the next place, the project's setting, which may not be what the app builds for.
 
-A number below the app's real target does no harm, as long as it's at least what the SDKs' vendor packages need. One above it makes Xcode refuse to build the app with the package. Either way, `minimumVersion` set to the app's target settles it.
+A number below the app's real target does no harm, as long as it's at least what the SDKs' vendor packages need. One above it makes Xcode refuse to build the app with the package. Either way, `minimumVersion` set to the app's target settles it; a React Native app sets it as the `ios.minimumVersion` option of Core's config plugin.
 
 The plugin owns one `build/lokal/LokalSdkUmbrella/Package.swift`, one `LokalSdkUmbrella` product (the package Xcode shows; it only bundles the framework with its vendor packages, so code imports the framework), one set of staging tasks, and one prebuild dispatcher per KMP module. Run `lokalStageKotlinXCFrameworkDebug` once before Xcode's first package resolution. Xcode pre-actions select the Debug/Release framework on subsequent builds. Compose resource synchronization is included when the host applies Compose and exposes its existing iOS resource task.
 

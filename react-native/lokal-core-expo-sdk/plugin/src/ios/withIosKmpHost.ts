@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { STATE_DIR_NAME, writeKmpHost } from '../host';
-import { API_CHECK_FROM_APP_JSON_PROPERTY, type ApiCheckMode, CORE_SDK_VERSION, NATIVE_API_CHECK_PROPERTY } from '../options';
+import { API_CHECK_FROM_APP_JSON_PROPERTY, CORE_SDK_VERSION, IOS_MINIMUM_VERSION_PROPERTY, NATIVE_API_CHECK_PROPERTY, type ApiCheckMode } from '../options';
 import { type LokalSdk, mavenRepositories, readSdks, sdkProperties } from '../sdks';
 
 /**
@@ -16,7 +16,12 @@ import { type LokalSdk, mavenRepositories, readSdks, sdkProperties } from '../sd
  * from the Xcode project, and checks it against what Core and the SDKs need, so a target another plugin raises
  * (expo-build-properties) has to be in the file by then.
  */
-export const withIosKmpHost: ConfigPlugin<{ useMavenLocal: boolean; permissions: string[]; nativeApiCheck?: ApiCheckMode }> = (config, { useMavenLocal, permissions, nativeApiCheck }) => {
+export const withIosKmpHost: ConfigPlugin<{
+  useMavenLocal: boolean;
+  permissions: string[];
+  nativeApiCheck?: ApiCheckMode;
+  iosMinimumVersion?: string;
+}> = (config, { useMavenLocal, permissions, nativeApiCheck, iosMinimumVersion }) => {
   config = withXcodeProject(config, (config) => {
     excludeIntelSimulator(config.modResults, requireIosProjectName(config.modRequest.projectName));
     return config;
@@ -38,6 +43,7 @@ export const withIosKmpHost: ConfigPlugin<{ useMavenLocal: boolean; permissions:
           useMavenLocal,
           permissions,
           nativeApiCheck,
+          iosMinimumVersion,
           sdks,
         }),
       );
@@ -62,6 +68,8 @@ export function renderIosSettings(settings: {
   useMavenLocal: boolean;
   permissions?: string[];
   nativeApiCheck?: ApiCheckMode;
+  /** app.json's `ios.minimumVersion`. Left out, the line is too, and Core's host plugin reads the Xcode project. */
+  iosMinimumVersion?: string;
   sdks: LokalSdk[];
 }): string {
   return [
@@ -73,6 +81,7 @@ export function renderIosSettings(settings: {
     `lokalCorePermissions=${(settings.permissions ?? []).join(',')}`,
     `${NATIVE_API_CHECK_PROPERTY}=${settings.nativeApiCheck ?? 'fail'}`,
     `${API_CHECK_FROM_APP_JSON_PROPERTY}=true`,
+    ...(settings.iosMinimumVersion ? [`${IOS_MINIMUM_VERSION_PROPERTY}=${settings.iosMinimumVersion}`] : []),
     ...sdkProperties(settings.sdks).map(([key, value]) => `${key}=${value}`),
     '',
   ].join('\n');
