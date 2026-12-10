@@ -30,20 +30,20 @@ internal fun appDeploymentTarget(pbxproj: File): AppDeploymentTarget {
     val text = runCatching { pbxproj.readText() }.getOrNull() ?: return AppDeploymentTarget.NotSet
     val configurations = objects(text, "XCBuildConfiguration")
     val lists = objects(text, "XCConfigurationList")
-    // The configurations a list names, by name: Debug, Release.
-    fun targetsOf(listId: String?): Map<String, String?> = lists[listId].orEmpty().let { list ->
+    // The configurations a list names, by name: Debug, Release. Each one's setting is read when it's asked for, so a
+    // configuration nothing falls back to never has its configuration files opened.
+    fun targetsOf(listId: String?): Map<String, Lazy<String?>> = lists[listId].orEmpty().let { list ->
         val ids = Regex("""buildConfigurations = \((.*?)\);""", RegexOption.DOT_MATCHES_ALL).find(list)?.groupValues?.get(1).orEmpty()
         OBJECT_ID.findAll(ids).mapNotNull { configurations[it.value] }.associate { body ->
-            setting(body, "name").orEmpty() to (inlineSetting(body) ?: configurationFileSetting(text, body, pbxproj))
+            setting(body, "name").orEmpty() to lazy { inlineSetting(body) ?: configurationFileSetting(text, body, pbxproj) }
         }
     }
     fun listOf(body: String) = Regex("""buildConfigurationList = ($ID)""").find(body)?.groupValues?.get(1)
-    // Only read when a target's configuration sets none of its own: the project's configuration files aren't opened for nothing.
-    val projectDefaults by lazy { targetsOf(objects(text, "PBXProject").values.firstOrNull()?.let(::listOf)) }
+    val projectDefaults = targetsOf(objects(text, "PBXProject").values.firstOrNull()?.let(::listOf))
     val settings = objects(text, "PBXNativeTarget").values
         // The whole product type: a watch app's and an App Clip's only start with it.
         .filter { setting(it, "productType") == "com.apple.product-type.application" }
-        .flatMap { target -> targetsOf(listOf(target)).map { (name, own) -> own ?: projectDefaults[name] } }
+        .flatMap { target -> targetsOf(listOf(target)).map { (name, own) -> own.value ?: projectDefaults[name]?.value } }
         .filterNotNull()
     settings.firstOrNull { !it.matches(IOS_VERSION) }?.let { return AppDeploymentTarget.Unreadable(it) }
     return settings.minWithOrNull(::compareIosVersions)?.let(AppDeploymentTarget::Version) ?: AppDeploymentTarget.NotSet

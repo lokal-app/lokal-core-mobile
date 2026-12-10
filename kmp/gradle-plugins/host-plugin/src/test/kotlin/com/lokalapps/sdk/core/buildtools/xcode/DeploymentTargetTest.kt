@@ -27,6 +27,8 @@ class DeploymentTargetTest {
         widgetType: String = "com.apple.product-type.app-extension",
         /** A configuration file the app target's configurations are based on: its path as the project writes it. */
         appBasedOn: String? = null,
+        /** Whether that configuration file is the project's Release configuration's, and not the app target's. */
+        onProjectReleaseOnly: Boolean = false,
         /** The folder of the group that lists that configuration file, when it has one of its own. */
         appGroup: String? = null,
     ): File {
@@ -86,7 +88,7 @@ ${appGroup?.let { """
 		};
 /* End PBXProject section */
 
-/* Begin XCBuildConfiguration section */${configuration("13B07F941A680F5B00A75B9A", "Debug", appDebug, appBasedOn)}${configuration("13B07F951A680F5B00A75B9A", "Release", appRelease, appBasedOn)}${configuration("83CBBA201A601CBA00E9B192", "Debug", projectDebug)}${configuration("83CBBA211A601CBA00E9B192", "Release", projectRelease)}${configuration("CCCCCCCCCCCCCCCCCCCCCCCC", "Debug", widget)}
+/* Begin XCBuildConfiguration section */${configuration("13B07F941A680F5B00A75B9A", "Debug", appDebug, appBasedOn.takeUnless { onProjectReleaseOnly })}${configuration("13B07F951A680F5B00A75B9A", "Release", appRelease, appBasedOn.takeUnless { onProjectReleaseOnly })}${configuration("83CBBA201A601CBA00E9B192", "Debug", projectDebug)}${configuration("83CBBA211A601CBA00E9B192", "Release", projectRelease, appBasedOn.takeIf { onProjectReleaseOnly })}${configuration("CCCCCCCCCCCCCCCCCCCCCCCC", "Debug", widget)}
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -204,6 +206,11 @@ ${appGroup?.let { """
         doubled.configurationFile("b21.xcconfig", "IPHONEOS_DEPLOYMENT_TARGET = 16.0\n")
         val tooMany = assertFailsWith<GradleException> { appDeploymentTarget(doubled) }
         assertTrue("include more than 100 others" in tooMany.message.orEmpty() && "minimumVersion" in tooMany.message.orEmpty(), tooMany.message)
+        // The same files under a project configuration that no target's configuration falls back to are never opened.
+        var unused = pbxproj(appRelease = "16.4", projectRelease = null, appBasedOn = "app.xcconfig", onProjectReleaseOnly = true)
+            .configurationFile("app.xcconfig", "#include \"b1\"\n")
+        (1..20).forEach { unused = unused.configurationFile("b$it.xcconfig", "#include \"b${it + 1}\"\n#include \"b${it + 1}\"\n") }
+        assertEquals(AppDeploymentTarget.Version("15.1"), appDeploymentTarget(unused))
         // Files that include each other end, with what they set.
         val circular = pbxproj(appBasedOn = "app.xcconfig")
             .configurationFile("app.xcconfig", "IPHONEOS_DEPLOYMENT_TARGET = 16.2\n#include \"Other.xcconfig\"\n")
