@@ -112,14 +112,20 @@ test("app.json's permissions are names in capitals, once each", () => {
 
 test("ios.minimumVersion is the app's deployment target when given, checked as a version Core runs on", () => {
   assert.equal(readIosMinimumVersion(undefined, '15.1'), undefined);
+  // An empty block is the same as none: every setting in it is optional.
   assert.equal(readIosMinimumVersion({}, '15.1'), undefined);
   assert.equal(readIosMinimumVersion({ minimumVersion: '16.0' }, '15.1'), '16.0');
   assert.equal(readIosMinimumVersion({ minimumVersion: '15.1' }, '15.1'), '15.1');
   // Compared as numbers: 15.10 is later than 15.2.
   assert.equal(readIosMinimumVersion({ minimumVersion: '15.10' }, '15.2'), '15.10');
-  for (const notAnObject of ['16.0', 16, null, ['16.0'], { minimumVersion: '16.0', deploymentTarget: '16.0' }]) {
-    assert.throws(() => readIosMinimumVersion(notAnObject, '15.1'), /ios must be an object with minimumVersion only/);
+  for (const notAnObject of ['16.0', 16, null, ['16.0']]) {
+    assert.throws(() => readIosMinimumVersion(notAnObject, '15.1'), /ios must be an object, such as \{ "minimumVersion": "16\.0" \}\.$/);
   }
+  // A setting it doesn't have is named, not passed over: a guessed name would look like the target was given.
+  assert.throws(
+    () => readIosMinimumVersion({ minimumVersion: '16.0', deploymentTarget: '16.0' }, '15.1'),
+    /it has "deploymentTarget", and the only setting it takes is "minimumVersion"/,
+  );
   for (const notAVersion of [16, '16.x', '16,4', '$(MIN_IOS)', '', 'v16', '1.2.3.4']) {
     assert.throws(() => readIosMinimumVersion({ minimumVersion: notAVersion }, '15.1'), /must be a version in quotes/);
   }

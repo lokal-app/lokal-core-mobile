@@ -20,6 +20,7 @@ export type LokalCorePluginProps = {
    */
   nativeApiCheck?: unknown;
   /**
+   * Settings for the iOS build, all of them optional, as `lokalSdkHost { ios { } }` is in a native app.
    * `{ "minimumVersion": "16.0" }`: the app's iOS deployment target, for an app whose Xcode project Core can't read
    * it from. Core's host plugin then takes it as given, as `lokalSdkHost { ios { minimumVersion } }` does in a native
    * app. Leave it out otherwise: the project says it, and a number written here can fall behind the project's.
@@ -97,7 +98,10 @@ export function readIosMinimumVersion(value: unknown, coreMinimum: unknown = pkg
     ? Object.keys(value).filter((key) => key !== 'minimumVersion')
     : undefined;
   if (unknownKeys === undefined || unknownKeys.length > 0) {
-    throw new Error('withLokalCore: ios must be an object with minimumVersion only, such as { "minimumVersion": "16.0" }.');
+    throw new Error(
+      'withLokalCore: ios must be an object, such as { "minimumVersion": "16.0" }' +
+        (unknownKeys?.length ? `: it has ${unknownKeys.map((key) => `"${key}"`).join(', ')}, and the only setting it takes is "minimumVersion".` : '.'),
+    );
   }
   const version = (value as { minimumVersion?: unknown }).minimumVersion;
   if (version === undefined) return undefined;
