@@ -4,10 +4,15 @@ name: CI
 # merged: main's merge queue runs them on main with the change applied, and merges only if they pass. They also run on
 # every push to main, and can be started by hand on any branch to get an answer before merging.
 #
-# A push to a pull request starts this workflow too, but both jobs skip themselves. main's rules require the two jobs,
-# and a skipped job counts as passed, which is what lets a pull request enter the queue.
+# A push to a pull request starts this workflow too, but every job skips itself. main's rules require the kotlin and
+# react-native jobs, and a skipped job counts as passed, which is what lets a pull request enter the queue.
 #
-# Core's job runs on a Mac: the iOS targets, their simulator tests and the iOS half of the API check need Xcode.
+# The React Native package's checks are three jobs at once, so a merge waits for the slowest and not for their sum:
+# its tests, and its check on the lowest and on the newest Expo SDK. The react-native job is what main's rules know:
+# it passes only if all three did.
+#
+# All but that one run on a Mac. Core's needs Xcode for the iOS targets, their simulator tests and the iOS half of the
+# API check. The package's need it for the Swift tests and for the iOS half of the check on an Expo SDK.
 on:
   pull_request:
   merge_group:
@@ -96,9 +101,9 @@ jobs:
       - name: Test and check the API
         run: ./gradlew test checkKotlinAbi
 
-  react-native:
+  package-tests:
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: macos-15
     defaults:
       run:
         working-directory: react-native
@@ -118,3 +123,68 @@ jobs:
 
       - name: Test
         run: npm --workspace @lokal-dev/react-native-core test
+
+      # The bridge's Swift unit tests, as a Swift package: no app and no simulator.
+      - name: Test the Swift
+        working-directory: react-native/lokal-core-expo-sdk
+        run: swift test
+
+  # The package as npm would publish it, installed and prebuilt in a new app on the lowest Expo SDK it supports (its
+  # peerDependencies) and on the newest (the test app's). The script says what that shows. Each has a Mac of its own:
+  # most of the time is the first build on an empty machine, which they spend together. A release checks the SDKs
+  # between too.
+  expo:
+    if: github.event_name != 'pull_request'
+    runs-on: macos-15
+    strategy:
+      # One SDK failing says nothing of the other: both finish.
+      fail-fast: false
+      matrix:
+        sdk: [lowest, newest]
+    defaults:
+      run:
+        working-directory: react-native
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: react-native/package-lock.json
+
+      # The script packs the package, which builds it first.
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      # For the Kotlin framework an iOS prebuild builds.
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Check the ${{ matrix.sdk }} Expo SDK
+        run: lokal-core-expo-sdk/scripts/check-expo-sdks.sh --${{ matrix.sdk }}
+
+  # The job main's rules require for the React Native package: it passes only if every job above did. It runs
+  # whatever they came to, and looks: left to itself it would be skipped when one of them fails, and a skipped job
+  # counts as passed. Cancelled with the run, it's cancelled, which doesn't.
+  react-native:
+    needs: [package-tests, expo]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the package's jobs passed
+        env:
+          TESTS: ${{ needs.package-tests.result }}
+          EXPO: ${{ needs.expo.result }}
+        run: |
+          echo "package-tests: $TESTS"
+          echo "expo: $EXPO"
+          [ "$TESTS" = success ] && [ "$EXPO" = success ]

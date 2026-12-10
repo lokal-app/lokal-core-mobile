@@ -9,3 +9,6 @@
 # Claude Code local settings and private notes
 .claude/settings.local.json
 CLAUDE.local.md
+
+# Swift Package Manager (the React Native package's Swift tests)
+.build/

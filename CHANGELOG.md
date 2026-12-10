@@ -6,7 +6,7 @@ Versions follow [Semantic Versioning](https://semver.org). Within a major versio
 
 ## Unreleased
 
-The first public release will be 1.0.0, in Lokal's Maven repository (`https://maven.getlokalapp.com`) under the group `com.lokalapps.sdk.core`.
+1.0.0 is the first public release, in Lokal's Maven repository (`https://maven.getlokalapp.com`) under the group `com.lokalapps.sdk.core`.
 
 - Logging, settings, permissions, remote images and SDK identity, for Android and iOS.
 - Gradle plugins that build several Kotlin Multiplatform SDKs into one app.
@@ -23,4 +23,5 @@ The first public release will be 1.0.0, in Lokal's Maven repository (`https://ma
 - The app's iOS deployment target is read from its Xcode project: `lokalSdkHost { ios { minimumVersion } }` is only for a host with no Xcode project to read, and no longer defaults to `16.0`. Core's host plugin fails the build when the target is below iOS 15.1, saying where to raise it. In a React Native app that happens at prebuild, and a target raised with `expo-build-properties` is read as raised. An SDK's pod reads Core's minimum from the package's `package.json` (`lokalCoreSdk.iosMinimum`).
 - The React Native package's config plugin takes `ios: { "minimumVersion": "16.0" }`, for an app whose Xcode project Core can't read the iOS deployment target from: what `lokalSdkHost { ios { minimumVersion } }` is in a native app.
 - What only Core's own modules use from each other isn't public API any more, and can change in any release: in permissions, what `@CoreModuleApi` marks (`Permissions.provide`, `nextStep` and `takeStep`, `PermissionModule`, `PermissionKind`, `SystemPermissionState`, `unavailablePermission`); in the Gradle plugins, `resolvePbxproj`, `LokalSdkHostExtension.contributions`, `AndroidHostRegistration`, `LokalSdkHostAndroidExtension.registrations`, `transitiveSdkModules`, `sdkModulesInProjects` and `SDK_PROJECTS_PROPERTY`, which an SDK's plugin now can't call without opting in.
+- A React Native app's iOS framework is built with Gradle 9.6.1, as Core is, not 8.13, which Kotlin's Gradle plugin is ending support for. Gradle 9 needs Java 17 or later to run, as React Native's Android build does.
 - iOS targets are `iosArm64` and `iosSimulatorArm64`. There is no `iosX64` target, so the simulator needs an Apple Silicon Mac.

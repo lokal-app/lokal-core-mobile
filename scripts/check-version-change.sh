@@ -6,7 +6,8 @@
 # The version main has is the last one released, and it changes in two ways only:
 #
 # - A release sets the next version, in a pull request that changes nothing but the version: that's what
-#   scripts/release-core.sh opens. So every version is one commit, and nothing else rides in with it.
+#   scripts/release-core.sh opens. So every version is one commit, and nothing else rides in with it. A final
+#   release's also has the version's heading in CHANGELOG.md, below "Unreleased".
 # - A change that means to break the API sets the next line's placeholder, 2.0.0-dev after any 1.x, in the same pull
 #   request. It says the next release is a major one, which is what lets the change past the API check
 #   (scripts/check-api-since-release.sh). A placeholder is never released: the release sets a real 2.x over it.
@@ -23,12 +24,15 @@ set -euo pipefail
 repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo_dir"
 
-# Where the version is kept: what scripts/set-version.sh writes.
+# Where the version is kept: what scripts/set-version.sh writes, and the changelog, where scripts/release-core.sh
+# writes a final release's heading.
+CHANGELOG=CHANGELOG.md
 VERSION_FILES=(
     kmp/gradle.properties
     react-native/lokal-core-expo-sdk/package.json
     react-native/expo-consumer/package.json
     react-native/package-lock.json
+    "$CHANGELOG"
 )
 
 base=${1:-}
@@ -194,6 +198,20 @@ MESSAGE
     # the old version, and a line that came is one with the new.
     others="$(git diff --name-only "$from" "$to" | grep -vxF "$(printf '%s\n' "${VERSION_FILES[@]}")" || true)"
     for file in "${VERSION_FILES[@]}"; do
+        if [ "$file" = "$CHANGELOG" ]; then
+            # The changelog is as it was, or, for a final version, exactly what scripts/release-core.sh makes of it:
+            # the version's heading, once, straight below "Unreleased". A heading anywhere else would leave the
+            # release's lines under "Unreleased".
+            git diff --quiet "$from" "$to" -- "$file" && continue
+            if [[ $new != *-* ]] && diff -q \
+                <(git show "$from:$file" 2> /dev/null | awk -v heading="## $new" '{ print } $0 == "## Unreleased" && !done { print ""; print heading; done = 1 }') \
+                <(git show "$to:$file" 2> /dev/null) > /dev/null; then
+                continue
+            fi
+            others="${others:+$others
+}$file, in more than a final version's heading below \"Unreleased\""
+            continue
+        fi
         stray="$(git diff --unified=0 "$from" "$to" -- "$file" | awk -v old="$old" -v new="$new" '
             function version_line(line, version,    name, i) {
                 sub(/^[[:space:]]+/, "", line); sub(/,?[[:space:]]*$/, "", line)
