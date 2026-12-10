@@ -39,6 +39,9 @@ test('the dump lists each exported value with its members, hides what is private
     export type Fixed = { readonly id: string; name: string; send: { (): void; retries: number }; stop?(): void };
     export type Frozen = Readonly<{ id: string }>;
     export interface Getter { get only(): string }
+    export interface Shape extends Readonly<{ id: string }> {}
+    export { Detail } from './detail';
+    export interface Owner { detail: import('./detail').Detail; overloaded(): void; overloaded(fast: boolean): void }
     export interface Options {}
     export type Copy<T> = { [K in keyof T]: T[K] };
     export type MaybeLevel = Level | null;
@@ -70,6 +73,7 @@ test('the dump lists each exported value with its members, hides what is private
     export declare function report(problem: Problem): void;
     export {};
   `);
+  write('build/detail.d.ts', 'export type Detail = { code: number };');
   write('plugin/build/index.d.ts', `
     export { type Sdk, withSdk } from './sdks';
   `);
@@ -85,6 +89,7 @@ test('the dump lists each exported value with its members, hides what is private
     'core const Mode',
     'core constructor Cache<T>()',
     'core field Box.value: T',
+    'core field Detail.code: number',
     'core field ErrorLine.error: { message: string; } | null',
     'core field ErrorLine.level: Level',
     'core field ErrorLine.note?: string',
@@ -98,6 +103,9 @@ test('the dump lists each exported value with its members, hides what is private
     'core field Line.stop(): void',
     'core field Line.tag: string | null',
     'core field Listener.remove(): void',
+    "core field Owner.detail: import('./detail').Detail",
+    'core field Owner.overloaded(): void',
+    'core field Owner.overloaded(fast: boolean): void',
     'core field Traced.tag: string',
     'core field readonly Fixed.id: string',
     'core function report(problem: Problem): void',
@@ -112,6 +120,7 @@ test('the dump lists each exported value with its members, hides what is private
     'core type Callable<T> = interface { (payload: T): void; [key: string]: unknown; }',
     'core type Colour',
     'core type Copy<T> = { [K in keyof T]: T[K]; }',
+    'core type Detail',
     'core type ErrorLine',
     'core type Extras = Record<string, string>',
     'core type Failure = interface extends Error { code: number; }',
@@ -127,6 +136,8 @@ test('the dump lists each exported value with its members, hides what is private
     'core type Names = string[]',
     'core type Only<T = string>',
     'core type Options',
+    'core type Owner',
+    'core type Shape = interface extends Readonly<{ id: string; }> {}',
     "core type Spaced = (text: 'a  b') => void",
     "core type Step<P extends Level> = P extends 'debug' ? { level: P; } : never",
     'core type Traced',
@@ -161,4 +172,27 @@ test('the dump refuses a type the API names and the package keeps to itself', (t
   `);
   write('plugin/build/index.d.ts', 'export {};');
   assert.throws(() => dump(root), /core: Event uses Detail\n[^]*Export each from its entry point/);
+});
+
+test('a type named as import("./file").Name is followed to its file, and no line holds a path of this machine', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'js-api-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const write = (file, text) => {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), text);
+  };
+  write('build/detail.d.ts', 'export type Detail = { code: number };');
+  write('plugin/build/index.d.ts', 'export {};');
+  // tsc writes a type the file doesn't import this way. The lines keep it as written, the same in every checkout.
+  const uses = `
+    export interface Owner { detail: import('./detail').Detail }
+    export declare function send(detail: import('./detail').Detail): void;
+  `;
+  write('build/index.d.ts', `export { Detail } from './detail';${uses}`);
+  const text = dump(root);
+  assert.ok(!text.includes(root) && !text.includes(fs.realpathSync(root)), text);
+  assert.match(text, /^core field Owner\.detail: import\('\.\/detail'\)\.Detail$/m);
+  // Its type still has to be exported: a change inside Detail would otherwise be in no line.
+  write('build/index.d.ts', uses);
+  assert.throws(() => dump(root), /core: Owner uses Detail\n {2}core: send uses Detail/);
 });

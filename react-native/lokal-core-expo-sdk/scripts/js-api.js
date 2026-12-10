@@ -105,25 +105,25 @@ function dump(root = sdkRoot) {
     if (parts.some((part) => !(part.flags & ts.TypeFlags.Object) || ((part.objectFlags ?? 0) & ts.ObjectFlags.Mapped) !== 0)) return undefined;
     if (type.getCallSignatures().length || type.getConstructSignatures().length || checker.getIndexInfosOfType(type).length) return undefined;
     const fields = checker.getPropertiesOfType(type);
-    if (!fields.every((field) => (field.declarations ?? []).length > 0 && field.declarations.every(isOrdinaryField))) return undefined;
+    // Each field as it's written, once (or a method, once for each way to call it), and not one TypeScript worked out:
+    // a field that comes through `extends Readonly<…>` or `extends Box<string>` has no declaration that reads as it is.
+    const asWritten = (field) => {
+      const declarations = field.declarations ?? [];
+      return !(field.flags & ts.SymbolFlags.Transient) && declarations.length > 0 && declarations.every(isOrdinaryField) &&
+        (declarations.length === 1 || declarations.every(ts.isMethodSignature));
+    };
+    if (!fields.every(asWritten)) return undefined;
     // With no fields at all, it's an object only if it's written as one: `{}`, or an interface that extends nothing.
     const writtenAsObject = typeDeclarations(symbol).every((declaration) =>
       ts.isInterfaceDeclaration(declaration) ? !declaration.heritageClauses?.length : ts.isTypeLiteralNode(declaration.type));
     return fields.length || writtenAsObject ? fields : undefined;
   };
-  const fieldLines = (name, field, node) => {
-    const declarations = field.declarations;
-    const readonly = declarations.some((declaration) => (ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Readonly) !== 0) ? 'readonly ' : '';
-    const optional = field.flags & ts.SymbolFlags.Optional ? '?' : '';
-    const type = checker.getTypeOfSymbolAtLocation(field, node);
-    // Written as a method, it's listed as one, a line for each way to call it. Any other field is its type.
-    if (declarations.every(ts.isMethodSignature)) {
-      const callable = optional ? checker.getNonNullableType(type) : type;
-      return callable.getCallSignatures().map((signature) => `field ${readonly}${name}.${field.name}${optional}${signatureText(signature, node)}`);
-    }
-    const text = optional ? typeText(type, node).replace(/ \| undefined$/, '') : typeText(type, node);
-    return [`field ${readonly}${name}.${field.name}${optional}: ${text}`];
-  };
+  /** A field's lines, as its declaration reads: the text is the same in every checkout, which the checker's isn't. */
+  const fieldLines = (name, field) => field.declarations.map((declaration) => {
+    const readonly = ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Readonly ? 'readonly ' : '';
+    const text = printed(declaration).replace(/;$/, '');
+    return `field ${readonly}${name}.${readonly ? text.replace(/^readonly /, '') : text}`;
+  });
   /** A type's lines: see the top of this file for the three forms. */
   const typeLines = (name, symbol, node) => {
     if (symbol.flags & ts.SymbolFlags.Enum) {
@@ -139,7 +139,7 @@ function dump(root = sdkRoot) {
     }
     const fields = plainFields(symbol, type);
     // A field marked @internal isn't API here either, as a class's isn't.
-    if (fields) return [header, ...fields.filter((field) => !isHidden(field)).flatMap((field) => fieldLines(name, field, node))];
+    if (fields) return [header, ...fields.filter((field) => !isHidden(field)).flatMap((field) => fieldLines(name, field))];
     // Whole, as its declaration reads: nothing of it is left out, and any edit to it is a changed line.
     const whole = typeDeclarations(symbol).map((declaration) => {
       if (ts.isTypeAliasDeclaration(declaration)) return printed(declaration.type);
@@ -166,7 +166,9 @@ function dump(root = sdkRoot) {
       // What's private or internal isn't API, and neither is what it names.
       const modifiers = ts.canHaveModifiers(node) ? ts.getCombinedModifierFlags(node) : 0;
       if (modifiers & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected) || ts.getJSDocTags(node).some((tag) => tag.tagName.text === 'internal')) return;
-      const named = ts.isTypeReferenceNode(node) ? node.typeName : ts.isExpressionWithTypeArguments(node) ? node.expression : ts.isTypeQueryNode(node) ? node.exprName : undefined;
+      // A type by its name, or as `import("./file").Name`, which is how tsc writes one the file doesn't import.
+      const named = ts.isTypeReferenceNode(node) ? node.typeName : ts.isExpressionWithTypeArguments(node) ? node.expression
+        : ts.isTypeQueryNode(node) ? node.exprName : ts.isImportTypeNode(node) ? node.qualifier : undefined;
       const symbol = named && checker.getSymbolAtLocation(named);
       const target = symbol && resolved(symbol);
       const declarations = target?.declarations ?? [];
@@ -218,6 +220,12 @@ function dump(root = sdkRoot) {
       if (symbol.flags & types && !(symbol.flags & ts.SymbolFlags.Class)) typeLines(name, symbol, node).forEach(add);
     }
   });
+  // The checker writes a type the file doesn't import as import("<this checkout's path>").Name, so the line would
+  // differ from one machine to the next.
+  const placed = lines.filter((line) => /import\("\//.test(line));
+  if (placed.length) {
+    throw new Error(`These lines name a type by a path on this machine:\n${placed.map((line) => `  ${line}`).join('\n')}\nImport the type by name where it's used.`);
+  }
   if (unlisted.length) {
     throw new Error(`The API names types this package doesn't export, so a change inside them would show nowhere:\n${[...new Set(unlisted)].sort().map((line) => `  ${line}`).join('\n')}\nExport each from its entry point, or write it in place.`);
   }
