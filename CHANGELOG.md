@@ -6,7 +6,7 @@ Versions follow [Semantic Versioning](https://semver.org). Within a major versio
 
 ## Unreleased
 
-The first public release will be 1.0.0, in Lokal's Maven repository (`https://maven.getlokalapp.com`) under the group `com.lokalapps.sdk.core`.
+1.0.0 is the first public release, in Lokal's Maven repository (`https://maven.getlokalapp.com`) under the group `com.lokalapps.sdk.core`.
 
 - Logging, settings, permissions, remote images and SDK identity, for Android and iOS.
 - Gradle plugins that build several Kotlin Multiplatform SDKs into one app.

@@ -31,13 +31,8 @@ Pod::Spec.new do |s|
     'FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]' => '$(inherited) "$(PODS_ROOT)/../../.lokal-kmp/build/XCFrameworks/current/LokalSdkKmp.xcframework/ios-arm64"',
   }
 
-  # Sources are grouped in a folder per feature (Logging, Questions, ...); the tests are their own spec.
+  # Sources are grouped in a folder per feature (Logging, Questions, ...). The tests aren't the pod's: Package.swift,
+  # beside package.json, runs them, and the npm package leaves them out.
   s.source_files = '**/*.swift'
   s.exclude_files = 'Tests/**/*.swift'
-
-  # The bridge's own unit tests, for an app that adds them (:testspecs => ['Tests']). Their target follows this pod's
-  # minimum above, not the app's: with an Expo that needs more, raise the test target where it's added.
-  s.test_spec 'Tests' do |test|
-    test.source_files = 'Tests/**/*.swift'
-  end
 end

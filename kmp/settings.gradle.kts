@@ -45,3 +45,6 @@ project(":core-permissions-microphone").projectDir = file("features/permissions/
 // Test helpers for SDK tests. Kept outside :runtime so the runtime bundle never ships them to apps.
 include(":core-test-kit")
 project(":core-test-kit").projectDir = file("test-kit")
+
+// The React Native package's Kotlin, built and tested against this build's Core. Not published.
+include(":react-native-host-tests")

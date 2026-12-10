@@ -19,6 +19,15 @@ npm --workspace @lokal-dev/react-native-core test
 
 `test` runs the Gradle plugins' tests and every module's common, Android and iOS simulator tests. Without a Mac, the iOS tests and the iOS half of the API check can't run (use `checkAndroidAbi` for the Android half); CI runs all of it when a pull request is merged.
 
+The React Native package has two more checks, which CI runs too. From `react-native/lokal-core-expo-sdk`, on a Mac:
+
+```sh
+swift test
+scripts/check-expo-sdks.sh
+```
+
+`swift test` runs the bridge's Swift unit tests. The script installs the package in a new app on each Expo SDK it supports and runs `expo prebuild` there; it takes a few minutes. The Kotlin the package puts in an app is built and tested with Core, by `./gradlew test` (the `react-native-host-tests` module).
+
 ## The public API
 
 Core's public API is written to the `api/` folders, and the checks fail when the code and those files disagree. SDKs are compiled against a released Core and run on a later one, so within a major version the API only grows: a line may be added, never removed or changed.
@@ -85,7 +94,7 @@ Outside a release, the placeholder is the only way the version changes. A releas
 - Branch from `main`, and keep a pull request to one change.
 - Add or update tests for what you change.
 - CI must pass: the Kotlin and React Native checks run when a maintainer sends the pull request to the merge queue, on `main` with the change applied. It's merged only if they pass, so run the checks above yourself first.
-- Add a line to [CHANGELOG.md](CHANGELOG.md) under **Unreleased** when the change is one a user of Core would notice.
+- Add a line to [CHANGELOG.md](CHANGELOG.md) under **Unreleased** when the change is one a user of Core would notice. A final release puts its heading below **Unreleased**, so those lines become its own.
 
 ## Licence
 

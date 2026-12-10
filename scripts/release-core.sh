@@ -9,6 +9,7 @@
 #    the last final release, unless <version> starts a new line (scripts/check-api-since-release.sh).
 #    Checks npm has the package, at another version: step 7 can only publish a package npm already has.
 # 2. Sets <version> everywhere Core keeps it (scripts/set-version.sh).
+#    A final version also gets its heading in CHANGELOG.md, below "Unreleased".
 # 3. Runs Core's checks: Gradle tests and ABI, then the React Native package's tests.
 # 4. Commits "Release Core <version>" on the branch release/core-v<version>, opens a pull request for it and puts it in
 #    main's merge queue, as any change to main goes. Waits for it to merge, then tags the merged commit
@@ -273,6 +274,14 @@ if [ -z "${pull_request:-}" ]; then
 
     step "Setting the version to $version"
     "$repo_dir/scripts/set-version.sh" "$version"
+    # A final release takes what the changelog has under "Unreleased" as its own: its heading goes in below that
+    # one, which stays for what comes next. A pre-release leaves the changelog as it is. No date, so that a run
+    # on another day writes the same commit.
+    if [[ $version != *-* ]] && ! grep -qxF "## $version" CHANGELOG.md; then
+        grep -qxF '## Unreleased' CHANGELOG.md || fail "CHANGELOG.md has no \"## Unreleased\" heading for $version to go under. Put it back through a pull request first."
+        awk -v heading="## $version" '{ print } $0 == "## Unreleased" && !done { print ""; print heading; done = 1 }' CHANGELOG.md > CHANGELOG.md.new
+        mv CHANGELOG.md.new CHANGELOG.md
+    fi
     git status --short
 
     step "Running Core's checks"

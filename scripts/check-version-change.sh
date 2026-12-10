@@ -6,7 +6,8 @@
 # The version main has is the last one released, and it changes in two ways only:
 #
 # - A release sets the next version, in a pull request that changes nothing but the version: that's what
-#   scripts/release-core.sh opens. So every version is one commit, and nothing else rides in with it.
+#   scripts/release-core.sh opens. So every version is one commit, and nothing else rides in with it. A final
+#   release's also has the version's heading in CHANGELOG.md, below "Unreleased".
 # - A change that means to break the API sets the next line's placeholder, 2.0.0-dev after any 1.x, in the same pull
 #   request. It says the next release is a major one, which is what lets the change past the API check
 #   (scripts/check-api-since-release.sh). A placeholder is never released: the release sets a real 2.x over it.
@@ -23,12 +24,15 @@ set -euo pipefail
 repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo_dir"
 
-# Where the version is kept: what scripts/set-version.sh writes.
+# Where the version is kept: what scripts/set-version.sh writes, and the changelog, where scripts/release-core.sh
+# writes a final release's heading.
+CHANGELOG=CHANGELOG.md
 VERSION_FILES=(
     kmp/gradle.properties
     react-native/lokal-core-expo-sdk/package.json
     react-native/expo-consumer/package.json
     react-native/package-lock.json
+    "$CHANGELOG"
 )
 
 base=${1:-}
@@ -191,10 +195,11 @@ MESSAGE
 
     # Only a release sets a real version, and a release changes nothing else: no other file, and in the files that
     # keep the version, no line but the ones scripts/set-version.sh writes. A line that went is one of those with
-    # the old version, and a line that came is one with the new.
+    # the old version, and a line that came is one with the new. In the changelog nothing goes, and what comes is a
+    # final version's heading and the empty line before it.
     others="$(git diff --name-only "$from" "$to" | grep -vxF "$(printf '%s\n' "${VERSION_FILES[@]}")" || true)"
     for file in "${VERSION_FILES[@]}"; do
-        stray="$(git diff --unified=0 "$from" "$to" -- "$file" | awk -v old="$old" -v new="$new" '
+        stray="$(git diff --unified=0 "$from" "$to" -- "$file" | awk -v old="$old" -v new="$new" -v changelog="$([ "$file" != "$CHANGELOG" ] || echo 1)" '
             function version_line(line, version,    name, i) {
                 sub(/^[[:space:]]+/, "", line); sub(/,?[[:space:]]*$/, "", line)
                 if (line == "coreSdkVersion=" version) return 1
@@ -203,8 +208,12 @@ MESSAGE
                 return 0
             }
             /^(---|\+\+\+) / { next }
-            /^-/ { if (!version_line(substr($0, 2), old)) print }
-            /^\+/ { if (!version_line(substr($0, 2), new)) print }
+            /^-/ { if (changelog || !version_line(substr($0, 2), old)) print }
+            /^\+/ {
+                line = substr($0, 2)
+                if (changelog) { if (new ~ /-/ || (line != "" && line != "## " new)) print }
+                else if (!version_line(line, new)) print
+            }
         ')"
         [ -z "$stray" ] || others="${others:+$others
 }$file, in lines that aren't the version's"
