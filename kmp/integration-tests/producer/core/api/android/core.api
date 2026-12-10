@@ -8,11 +8,16 @@ public final class com/example/callingsdk/metadata/m_core/CallingCoreSdkInfo {
 }
 
 public final class fixture/CoreCallsKt {
+	public static final fun clearInCore ()V
+	public static final fun clearSecretsInCore (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun coreMessage ()V
 	public static final fun fatal (Ljava/lang/Throwable;)V
 	public static final fun lambdaReference ()Lkotlin/jvm/functions/Function2;
 	public static final fun lazyMessage ()V
 	public static final fun namedArguments ()V
+	public static final fun saveEveryTypeInCore ()V
 	public static final fun saveInCore (Ljava/lang/String;Ljava/lang/String;)V
+	public static final fun saveSecretInCore (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun taggedMessage ()V
 }
 

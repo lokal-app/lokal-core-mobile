@@ -6,6 +6,10 @@
 // - Show declarations: true
 
 // Library unique name: <com.example.callingsdk:provider>
+open annotation class fixture/ProviderModuleApi : kotlin/Annotation { // fixture/ProviderModuleApi|null[0]
+    constructor <init>() // fixture/ProviderModuleApi.<init>|<init>(){}[0]
+}
+
 final object com.example.callingsdk.metadata.m_provider/CallingProviderSdkInfo { // com.example.callingsdk.metadata.m_provider/CallingProviderSdkInfo|null[0]
     final val id // com.example.callingsdk.metadata.m_provider/CallingProviderSdkInfo.id|{}id[0]
         final fun <get-id>(): kotlin/String // com.example.callingsdk.metadata.m_provider/CallingProviderSdkInfo.id.<get-id>|<get-id>(){}[0]
@@ -19,5 +23,9 @@ final object com.example.callingsdk.metadata.m_provider/CallingProviderSdkInfo {
         final fun <get-version>(): kotlin/String // com.example.callingsdk.metadata.m_provider/CallingProviderSdkInfo.version.<get-version>|<get-version>(){}[0]
 }
 
+final fun fixture/everyTypeInProvider(): kotlin.collections/List<kotlin/Any?> // fixture/everyTypeInProvider|everyTypeInProvider(){}[0]
+final fun fixture/keysInProvider(): kotlin.collections/Set<kotlin/String> // fixture/keysInProvider|keysInProvider(){}[0]
 final fun fixture/providerMessage() // fixture/providerMessage|providerMessage(){}[0]
 final fun fixture/readInProvider(kotlin/String): kotlin/String? // fixture/readInProvider|readInProvider(kotlin.String){}[0]
+final suspend fun fixture/secretInProvider(kotlin/String): com.lokalapps.sdk.core.settings/Secret // fixture/secretInProvider|secretInProvider(kotlin.String){}[0]
+final suspend fun fixture/secretKeysInProvider(): kotlin.collections/Set<kotlin/String> // fixture/secretKeysInProvider|secretKeysInProvider(){}[0]

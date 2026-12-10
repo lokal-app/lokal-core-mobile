@@ -19,9 +19,14 @@ final object com.example.callingsdk.metadata.m_core/CallingCoreSdkInfo { // com.
         final fun <get-version>(): kotlin/String // com.example.callingsdk.metadata.m_core/CallingCoreSdkInfo.version.<get-version>|<get-version>(){}[0]
 }
 
+final fun fixture/clearInCore() // fixture/clearInCore|clearInCore(){}[0]
 final fun fixture/coreMessage() // fixture/coreMessage|coreMessage(){}[0]
 final fun fixture/fatal(kotlin/Throwable) // fixture/fatal|fatal(kotlin.Throwable){}[0]
 final fun fixture/lambdaReference(): kotlin/Function2<kotlin/Boolean, kotlin/Function0<kotlin/String>, kotlin/Unit> // fixture/lambdaReference|lambdaReference(){}[0]
 final fun fixture/lazyMessage() // fixture/lazyMessage|lazyMessage(){}[0]
 final fun fixture/namedArguments() // fixture/namedArguments|namedArguments(){}[0]
+final fun fixture/saveEveryTypeInCore() // fixture/saveEveryTypeInCore|saveEveryTypeInCore(){}[0]
 final fun fixture/saveInCore(kotlin/String, kotlin/String?) // fixture/saveInCore|saveInCore(kotlin.String;kotlin.String?){}[0]
+final fun fixture/taggedMessage() // fixture/taggedMessage|taggedMessage(){}[0]
+final suspend fun fixture/clearSecretsInCore(): kotlin/Boolean // fixture/clearSecretsInCore|clearSecretsInCore(){}[0]
+final suspend fun fixture/saveSecretInCore(kotlin/String, kotlin/String?): kotlin/Boolean // fixture/saveSecretInCore|saveSecretInCore(kotlin.String;kotlin.String?){}[0]

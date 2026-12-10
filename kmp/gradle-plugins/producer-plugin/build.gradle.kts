@@ -37,7 +37,16 @@ val generateVersions by tasks.registering {
     }
 }
 sourceSets.main { resources.srcDir(generateVersions) }
-tasks.test { jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED") }
+// Kotlin's abi-tools, which the plugin runs in a classloader of its own: AndroidAbiFiltersTest hands it to the task
+// as a module's build does.
+val abiToolsForTests: Configuration by configurations.creating { isCanBeConsumed = false }
+dependencies { abiToolsForTests(libs.kotlin.abi.tools) }
+tasks.test {
+    jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+    val abiTools: FileCollection = abiToolsForTests
+    inputs.files(abiTools).withPropertyName("abiTools").withNormalizer(ClasspathNormalizer::class)
+    doFirst { systemProperty("abiToolsClasspath", abiTools.asPath) }
+}
 gradlePlugin {
     plugins.create("producer") {
         id = "com.lokalapps.sdk.core.producer"

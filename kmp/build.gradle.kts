@@ -109,7 +109,8 @@ subprojects {
 
 // Kotlin's ABI validation only sees the Android target that `androidTarget()` creates, not the one the KMP Android
 // library plugin creates, so the Android dump in api/android/ is produced and checked here with Kotlin's own
-// abi-tools engine. checkKotlinAbi and updateKotlinAbi cover it, so each module still has one check and one update.
+// abi-tools engine, with the filters of the module's abiValidation block. checkKotlinAbi and updateKotlinAbi cover it,
+// so each module still has one check and one update.
 // SDKs get the same from the producer plugin (AndroidAbi.kt); Core can't apply its own producer plugin to itself.
 val abiTools: Configuration by configurations.creating {
     isCanBeConsumed = false
@@ -132,13 +133,17 @@ abstract class DumpAndroidAbi : AndroidAbiTask() {
     @get:Classpath abstract val classes: ConfigurableFileCollection
     @get:OutputFile abstract val dump: RegularFileProperty
 
+    // Kotlin's four filters, each empty unless the module sets it. Inputs, so a changed filter runs the dump again.
+    @get:Input abstract val includedClasses: SetProperty<String>
+    @get:Input abstract val excludedClasses: SetProperty<String>
+    @get:Input abstract val includedAnnotatedWith: SetProperty<String>
+    @get:Input abstract val excludedAnnotatedWith: SetProperty<String>
+
     @TaskAction fun dump() = withAbiTools { tools, loader ->
         val filtersType = Class.forName("org.jetbrains.kotlin.abi.tools.AbiFilters", true, loader)
-        // What marks API that only Core's own modules use. It's left out of the list, as each module's abiValidation
-        // block leaves it out of Kotlin's: Core's modules are always used at one version, so it can change in any release.
-        val coreOwn = setOf("com.lokalapps.sdk.core.permissions.CoreModuleApi")
-        // Included classes, excluded classes, included by annotation, excluded by annotation.
-        val filters = filtersType.constructors.single().newInstance(emptySet<String>(), emptySet<String>(), emptySet<String>(), coreOwn)
+        val filters = filtersType.constructors.single().newInstance(
+            includedClasses.get().toSet(), excludedClasses.get().toSet(), includedAnnotatedWith.get().toSet(), excludedAnnotatedWith.get().toSet(),
+        )
         val text = StringBuilder()
         tools.javaClass.getMethod("printJvmDump", Appendable::class.java, Iterable::class.java, filtersType)
             .invoke(tools, text, classes.asFileTree.files, filters)
@@ -173,6 +178,21 @@ subprojects {
             abiTools.from(rootProject.configurations.named("abiTools"))
             classes.from(kotlin.targets.getByName("android").compilations.getByName("main").output.classesDirs)
             this.dump.set(layout.buildDirectory.file("lokal/abi/android/${project.name}.api"))
+        }
+        // What the module's abiValidation block keeps in and leaves out, as Kotlin's own list follows it: API that only
+        // Core's own modules use (permissions' @CoreModuleApi) is in neither. Asking for the block makes Kotlin
+        // register its ABI tasks, so it's asked only of a module that turned validation on, once its script has run,
+        // and outside the task's own setup, where Gradle refuses new tasks.
+        afterEvaluate {
+            if ("checkKotlinAbi" !in tasks.names) return@afterEvaluate
+            @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class)
+            val filters = kotlin.abiValidation.filters.let { listOf(it.include.byNames, it.exclude.byNames, it.include.annotatedWith, it.exclude.annotatedWith) }
+            dump.configure {
+                includedClasses.set(filters[0])
+                excludedClasses.set(filters[1])
+                includedAnnotatedWith.set(filters[2])
+                excludedAnnotatedWith.set(filters[3])
+            }
         }
         val check = tasks.register<CheckAndroidAbi>("checkAndroidAbi") {
             group = "verification"

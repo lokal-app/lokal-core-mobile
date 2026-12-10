@@ -15,7 +15,7 @@ kotlin {
     // The public API is kept in api/ and checked by `check`. After a deliberate change, run updateKotlinAbi and review the diff.
     @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class)
     abiValidation {
-        // What only Core's own modules use isn't kept: see the marker. The Android list leaves it out in the root build.
+        // What only Core's own modules use isn't kept: see the marker. The Android list follows this block too.
         filters { exclude { annotatedWith.add("com.lokalapps.sdk.core.permissions.CoreModuleApi") } }
     }
     compilerOptions {
