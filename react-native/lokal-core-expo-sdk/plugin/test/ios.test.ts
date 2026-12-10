@@ -40,6 +40,16 @@ test("the iOS settings file has the app, Core, the Maven folders and the SDKs' p
   );
 });
 
+test("the iOS settings file has the app's iOS version only when app.json gives it", () => {
+  const appRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'lokal-app-')));
+  const given = renderIosSettings({ appRoot, iosName: 'Demo', useMavenLocal: false, iosMinimumVersion: '16.0', sdks: [] });
+  assert.match(given, /^lokalIosMinimumVersion=16\.0$/m);
+  assert.doesNotMatch(renderIosSettings({ appRoot, iosName: 'Demo', useMavenLocal: false, sdks: [] }), /lokalIosMinimumVersion/);
+  // The KMP host hands it to Core's host plugin, and leaves it unset without the property.
+  const build = fs.readFileSync(path.join(KMP_HOST_DIR, 'build.gradle.kts'), 'utf8');
+  assert.match(build, /minimumVersion = providers\.gradleProperty\("lokalIosMinimumVersion"\)\.orNull\?\.takeIf \{ it\.isNotBlank\(\) \}/);
+});
+
 test("the KMP host reads the Maven folders, then Maven Local, then Lokal's repository, for plugins and for libraries", () => {
   const readsFolders = /providers\.gradleProperty\("lokalMavenRepositories"\)[^\n]*maven \{ url = java\.io\.File\(folder\)\.toURI\(\) \}/;
   const block = (text: string, name: string) => {

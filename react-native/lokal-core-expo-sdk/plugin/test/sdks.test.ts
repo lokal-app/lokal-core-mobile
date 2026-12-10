@@ -6,7 +6,7 @@ import { test } from 'node:test';
 
 import type { ExpoConfig } from 'expo/config';
 
-import { readPermissions, readUseMavenLocal } from '../build/options';
+import { readIosMinimumVersion, readPermissions, readUseMavenLocal } from '../build/options';
 import { type LokalSdk, mavenRepositories, propertyValue, readSdks, sdkPackageDir, withLokalSdk } from '../build/sdks';
 
 const calling: LokalSdk = {
@@ -108,4 +108,22 @@ test("app.json's permissions are names in capitals, once each", () => {
   assert.deepEqual(readPermissions(['microphone', 'MICROPHONE']), ['MICROPHONE']);
   assert.throws(() => readPermissions('microphone'), /permissions must be a list of names/);
   assert.throws(() => readPermissions(['micro,phone']), /permissions must be a list of names/);
+});
+
+test("ios.minimumVersion is the app's deployment target when given, checked as a version Core runs on", () => {
+  assert.equal(readIosMinimumVersion(undefined, '15.1'), undefined);
+  assert.equal(readIosMinimumVersion({}, '15.1'), undefined);
+  assert.equal(readIosMinimumVersion({ minimumVersion: '16.0' }, '15.1'), '16.0');
+  assert.equal(readIosMinimumVersion({ minimumVersion: '15.1' }, '15.1'), '15.1');
+  // Compared as numbers: 15.10 is later than 15.2.
+  assert.equal(readIosMinimumVersion({ minimumVersion: '15.10' }, '15.2'), '15.10');
+  for (const notAnObject of ['16.0', 16, null, ['16.0'], { minimumVersion: '16.0', deploymentTarget: '16.0' }]) {
+    assert.throws(() => readIosMinimumVersion(notAnObject, '15.1'), /ios must be an object with minimumVersion only/);
+  }
+  for (const notAVersion of [16, '16.x', '16,4', '$(MIN_IOS)', '', 'v16', '1.2.3.4']) {
+    assert.throws(() => readIosMinimumVersion({ minimumVersion: notAVersion }, '15.1'), /must be a version in quotes/);
+  }
+  assert.throws(() => readIosMinimumVersion({ minimumVersion: '15.0' }, '15.1'), /is 15\.0, and Lokal Core needs iOS 15\.1 or later/);
+  // With the package's own minimum.
+  assert.equal(readIosMinimumVersion({ minimumVersion: '99.0' }), '99.0');
 });
