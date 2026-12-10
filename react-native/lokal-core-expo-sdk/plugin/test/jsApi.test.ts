@@ -22,6 +22,11 @@ const api = parseJsApi(
     'core member LokalLogger.destroy(): void',
     'core static LokalLogger.create(): LokalLogger',
     'core type Permission',
+    "core value Permission 'MICROPHONE'",
+    'core type LokalLogError',
+    'core field LokalLogError.stack: string | null',
+    'core type QuestionAnswerer<P> = (payload: P) => Promise<Record<string, unknown> | null>',
+    'plugin alias AndroidManifest = AndroidConfig.Manifest.AndroidManifest',
     'plugin const withLokalSdk(config: ExpoConfig, props: LokalSdk): ExpoConfig',
     'plugin function setDeepLink(manifest: AndroidManifest, key: string, link?: DeepLink): AndroidManifest',
   ].join('\n'),
@@ -30,7 +35,12 @@ const api = parseJsApi(
 const uses = (source: string) => scanJsUses(source, CORE).map((use) => `${use.entry}:${use.name}${use.member ? `.${use.member}` : ''}`);
 
 test('an API file gives the exported names, and the members that can be read off an object or a class itself', () => {
-  assert.deepEqual([...api.names].sort(), ['core:LokalCore', 'core:LokalLogger', 'core:Permission', 'core:bridgeJsonText', 'plugin:setDeepLink', 'plugin:withLokalSdk']);
+  // A type is a name. Its fields and values aren't, and neither is a name the package keeps to itself: `core field
+  // LokalLogError.stack` and `plugin alias AndroidManifest` add nothing an import can ask for.
+  assert.deepEqual([...api.names].sort(), [
+    'core:LokalCore', 'core:LokalLogError', 'core:LokalLogger', 'core:Permission', 'core:QuestionAnswerer', 'core:bridgeJsonText',
+    'plugin:setDeepLink', 'plugin:withLokalSdk',
+  ]);
   assert.deepEqual([...api.owners].sort(), ['core:LokalCore', 'core:LokalLogger']);
   // LokalLogger.destroy is reached through an instance, not through the class.
   assert.deepEqual([...api.members].sort(), ['core:LokalCore.setLogger', 'core:LokalLogger.create']);
