@@ -44,6 +44,8 @@ cd react-native && npm --workspace @lokal-dev/react-native-core run api:update
 
 Read the diff. An added line is fine. A removed or changed line can only go into the next major version.
 
+The React Native package's file writes out what each type holds, since that is still there when the app runs. A plain object gets a `field` line for each field, and a list of values a `value` line for each, so a renamed field is a removed line and a new one an added line. Any other type (a function type, a conditional one, an interface that extends another package's) is written whole on one line, and any edit to it is a changed line. `api:update` fails when the API names a type of the package that isn't exported, since a change inside it would be in no line: export it. One thing the lines can't say is which way a type goes: a new required field on a type Core takes from its caller, such as the config plugin's `LokalSdk`, is an added line that breaks that caller. Make such a field optional.
+
 CI holds a change to that. It compares the files with those of the last final release, and stops a change that removed or changed a line, with what to do about it. Until 1.0.0 is released there's no final release to compare with, and the API may still change: a release candidate is there to show what's wrong.
 
 ### What only Core uses

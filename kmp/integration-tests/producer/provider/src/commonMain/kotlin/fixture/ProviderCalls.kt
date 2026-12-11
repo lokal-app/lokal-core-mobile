@@ -11,3 +11,8 @@ fun everyTypeInProvider(): List<Any?> =
 fun keysInProvider(): Set<String> = SdkSettings.keys()
 suspend fun secretInProvider(key: String): Secret = SdkSecrets.string(key)
 suspend fun secretKeysInProvider(): Set<String> = SdkSecrets.keys()
+
+/** Marks what only this SDK's modules use. The filter in build.gradle.kts leaves it out of both API files. */
+annotation class ProviderModuleApi
+
+@ProviderModuleApi fun onlyForThisSdksModules() = Unit

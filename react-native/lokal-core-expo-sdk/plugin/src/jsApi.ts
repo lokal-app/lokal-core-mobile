@@ -52,6 +52,9 @@ export function parseJsApi(text: string): JsApi {
     const match = /^(\w+) (\w+) ([\w$.]+)/.exec(line);
     if (!match) continue;
     const [, entry, kind, name] = match;
+    // What a type holds, its fields and values, isn't a name JS can import, and neither is a name the package keeps
+    // to itself for another's type: the release check reads those lines.
+    if (kind === 'field' || kind === 'value' || kind === 'alias') continue;
     if (kind === 'member' || kind === 'static') {
       const owner = `${entry}:${name.slice(0, name.lastIndexOf('.'))}`;
       if (kind === 'static' || !instanceOwners.has(owner)) api.members.add(`${entry}:${name}`);

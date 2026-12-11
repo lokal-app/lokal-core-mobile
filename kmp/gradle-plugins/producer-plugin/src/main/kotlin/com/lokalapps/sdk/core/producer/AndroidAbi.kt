@@ -6,6 +6,7 @@ import org.gradle.api.Project
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Copy
 import org.gradle.api.tasks.Input
@@ -16,6 +17,8 @@ import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.dsl.abi.AbiFiltersSpec
+import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 import java.io.File
 import java.net.URLClassLoader
 import java.util.ServiceLoader
@@ -23,19 +26,25 @@ import java.util.ServiceLoader
 /**
  * Kotlin's ABI validation only sees the Android target that `androidTarget()` creates, not the one the KMP Android
  * library plugin creates. So a module that checks its ABI gets the Android dump in `api/android/<module>.api` produced
- * and checked here, with Kotlin's own abi-tools engine, inside `checkKotlinAbi` and `updateKotlinAbi`. Core's root
- * build does the same for Core's modules.
+ * and checked here, with Kotlin's own abi-tools engine, inside `checkKotlinAbi` and `updateKotlinAbi`. It follows the
+ * module's `abiValidation { filters { } }` block, as Kotlin's own dump does, so one setting says what both files leave
+ * out. Core's root build does the same for Core's modules.
  */
+@OptIn(ExperimentalAbiValidation::class)
 internal fun Project.registerAndroidAbiTasks(kotlinVersion: String) {
     plugins.withId("com.android.kotlin.multiplatform.library") {
         val kotlin = extensions.getByType(KotlinMultiplatformExtension::class.java)
         val abiTools = configurations.detachedConfiguration(dependencies.create("org.jetbrains.kotlin:abi-tools:$kotlinVersion"))
         val reference = layout.projectDirectory.file("api/android/${project.name}.api")
+        // Read here, not in the task's own setup: asking for the block makes Kotlin register its tasks, which Gradle
+        // refuses while it configures another.
+        val filters = kotlin.abiValidation.filters
         val dump = tasks.register("dumpAndroidAbi", DumpAndroidAbi::class.java) { task ->
             task.description = "Dumps the public ABI of the Android target into the build directory."
             task.abiTools.from(abiTools)
             task.classes.from(provider { kotlin.targets.getByName("android").compilations.getByName("main").output.classesDirs })
             task.dump.set(layout.buildDirectory.file("lokal/abi/android/${project.name}.api"))
+            task.follow(filters)
         }
         val check = tasks.register("checkAndroidAbi", CheckAndroidAbi::class.java) { task ->
             task.group = "verification"
@@ -56,6 +65,15 @@ internal fun Project.registerAndroidAbiTasks(kotlinVersion: String) {
     }
 }
 
+/** What the module's `abiValidation` block keeps in and leaves out, read when the task runs: the block may come later. */
+@OptIn(ExperimentalAbiValidation::class)
+internal fun DumpAndroidAbi.follow(filters: AbiFiltersSpec) {
+    includedClasses.set(filters.include.byNames)
+    excludedClasses.set(filters.exclude.byNames)
+    includedAnnotatedWith.set(filters.include.annotatedWith)
+    excludedAnnotatedWith.set(filters.exclude.annotatedWith)
+}
+
 /** Runs abi-tools in its own classloader: its Kotlin is the SDK's, not Gradle's. */
 @DisableCachingByDefault(because = "A sub-second dump of local class files; caching would cost more than it saves")
 abstract class AndroidAbiTask : DefaultTask() {
@@ -74,12 +92,20 @@ abstract class DumpAndroidAbi : AndroidAbiTask() {
     @get:Classpath abstract val classes: ConfigurableFileCollection
     @get:org.gradle.api.tasks.OutputFile abstract val dump: RegularFileProperty
 
+    // Kotlin's four filters, each empty unless the module sets it. Inputs, so a changed filter runs the dump again.
+    @get:Input abstract val includedClasses: SetProperty<String>
+    @get:Input abstract val excludedClasses: SetProperty<String>
+    @get:Input abstract val includedAnnotatedWith: SetProperty<String>
+    @get:Input abstract val excludedAnnotatedWith: SetProperty<String>
+
     @TaskAction fun dump() = withAbiTools { tools, loader ->
         val filtersType = Class.forName("org.jetbrains.kotlin.abi.tools.AbiFilters", true, loader)
-        val noFilters = filtersType.constructors.single().newInstance(emptySet<String>(), emptySet<String>(), emptySet<String>(), emptySet<String>())
+        val filters = filtersType.constructors.single().newInstance(
+            includedClasses.get().toSet(), excludedClasses.get().toSet(), includedAnnotatedWith.get().toSet(), excludedAnnotatedWith.get().toSet(),
+        )
         val text = StringBuilder()
         tools.javaClass.getMethod("printJvmDump", Appendable::class.java, Iterable::class.java, filtersType)
-            .invoke(tools, text, classes.asFileTree.files, noFilters)
+            .invoke(tools, text, classes.asFileTree.files, filters)
         dump.get().asFile.writeText(text.toString())
     }
 }

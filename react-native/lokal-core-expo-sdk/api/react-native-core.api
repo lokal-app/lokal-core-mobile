@@ -5,6 +5,21 @@ core class JsObjectCache<T>
 core class LokalLogger
 core const LokalCore
 core constructor JsObjectCache<T>()
+core field LokalLogError.description: string
+core field LokalLogError.message: string | null
+core field LokalLogError.stack: string | null
+core field LokalLogError.type: string | null
+core field LokalLoggerErrorCall.error: LokalLogError | null
+core field LokalLoggerErrorCall.forceLog: boolean
+core field LokalLoggerErrorCall.message: string
+core field LokalLoggerErrorCall.tag: string | null
+core field LokalLoggerMessageCall.forceLog: boolean
+core field LokalLoggerMessageCall.message: string
+core field LokalLoggerMessageCall.tag: string | null
+core field LokalLoggerNonFatalCall.error: LokalLogError
+core field LokalLoggerNonFatalCall.extras: Record<string, string>
+core field LokalLoggerNonFatalCall.message: string
+core field LokalSubscription.remove(): void
 core function bridgeJsonText(value: unknown): string
 core member JsObjectCache.get(id: string): T | undefined
 core member JsObjectCache.getOrCreate(id: string, create: () => T): T
@@ -29,11 +44,29 @@ core type LokalLoggerMessageCall
 core type LokalLoggerNonFatalCall
 core type LokalSubscription
 core type Permission
-core type PermissionSettingOf
+core type PermissionSettingOf<P extends Permission> = P extends 'FULL_SCREEN' ? FullScreenSetting : AppSettings
 core type PermissionState
-core type PermissionStep
-core type QuestionAnswerer
+core type PermissionStep<P extends Permission = Permission> = P extends Permission ? { permission: P; action: 'SHOW_DIALOG'; } | { permission: P; action: 'OPEN_SETTINGS'; setting: PermissionSettingOf<P>; } : never
+core type QuestionAnswerer<P> = (payload: P) => Promise<Record<string, unknown> | null>
+core value AppSettings "APP_SETTINGS"
+core value FullScreenSetting "ANDROID_FULL_SCREEN_INTENTS"
+core value FullScreenSetting "VIVO_LOCK_SCREEN_DISPLAY"
+core value FullScreenSetting "XIAOMI_SHOW_ON_LOCK_SCREEN"
+core value Permission "FULL_SCREEN"
+core value Permission "MICROPHONE"
+core value Permission "NOTIFICATIONS"
+core value PermissionState "DENIED"
+core value PermissionState "GRANTED"
+core value PermissionState "UNAVAILABLE"
+plugin alias AndroidManifest = AndroidConfig.Manifest.AndroidManifest
 plugin const withLokalSdk(config: ExpoConfig, props: LokalSdk): ExpoConfig
+plugin field DeepLink.host: string
+plugin field DeepLink.path?: string
+plugin field DeepLink.scheme: string
+plugin field DeepLink.value: string
+plugin field LokalSdk.gradlePlugin: { id: string; version: string; }
+plugin field LokalSdk.name: string
+plugin field LokalSdk.properties?: Record<string, string>
 plugin function readDeepLink(value: unknown, label: string): DeepLink | undefined
 plugin function setDeepLink(manifest: AndroidManifest, key: string, link?: DeepLink): AndroidManifest
 plugin type DeepLink

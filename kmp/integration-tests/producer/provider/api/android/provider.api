@@ -8,7 +8,14 @@ public final class com/example/callingsdk/metadata/m_provider/CallingProviderSdk
 }
 
 public final class fixture/ProviderCallsKt {
+	public static final fun everyTypeInProvider ()Ljava/util/List;
+	public static final fun keysInProvider ()Ljava/util/Set;
 	public static final fun providerMessage ()V
 	public static final fun readInProvider (Ljava/lang/String;)Ljava/lang/String;
+	public static final fun secretInProvider (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun secretKeysInProvider (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface annotation class fixture/ProviderModuleApi : java/lang/annotation/Annotation {
 }
 
