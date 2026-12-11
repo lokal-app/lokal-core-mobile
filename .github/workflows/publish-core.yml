@@ -10,9 +10,9 @@ name: Publish Core
 # build takes them from Lokal's Maven repository, so the job waits until Core <version> can be downloaded there
 # before it publishes.
 #
-# Run by hand (Actions > this workflow > Run workflow), on a branch or on a tag, it builds and signs the same archive
-# and keeps it with the run, for a look, and tests and packs the package, kept with the run too. Nothing is released
-# or published: only a pushed tag does that.
+# Run by hand (Actions > this workflow > Run workflow), it builds the same archive and keeps it with the run, for a
+# look, and tests and packs the package, kept with the run too: signed on a core-v* tag, unsigned on a branch, which
+# never gets the signing key. Nothing is released or published: only a pushed tag does that.
 #
 # No npm token is kept here. npm trusts this workflow, by name, to publish the package ("trusted publishing"), and
 # records with each version the commit and the run that built it. That's set once, by an owner of the package on
