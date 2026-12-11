@@ -10,9 +10,9 @@ name: Publish Core
 # build takes them from Lokal's Maven repository, so the job waits until Core <version> can be downloaded there
 # before it publishes.
 #
-# Run by hand (Actions > this workflow > Run workflow), on a branch or on a tag, it builds and signs the same archive
-# and keeps it with the run, for a look, and tests and packs the package, kept with the run too. Nothing is released
-# or published: only a pushed tag does that.
+# Run by hand (Actions > this workflow > Run workflow), it builds the same archive and keeps it with the run, for a
+# look, and tests and packs the package, kept with the run too: signed on a core-v* tag, unsigned on a branch, which
+# never gets the signing key. Nothing is released or published: only a pushed tag does that.
 #
 # No npm token is kept here. npm trusts this workflow, by name, to publish the package ("trusted publishing"), and
 # records with each version the commit and the run that built it. That's set once, by an owner of the package on
@@ -24,7 +24,10 @@ name: Publish Core
 # scripts/release-core.sh refuses to start one while npm doesn't have the package.
 #
 # Needs these secrets: GPG_SIGNING_KEY (the armored private key), GPG_KEY_ID (the last 8 characters of its ID) and
-# GPG_KEY_PASSWORD. Lokal's Maven repository has the public half, in its keys/ folder.
+# GPG_KEY_PASSWORD. Lokal's Maven repository has the public half, in its keys/ folder. They're secrets of the `release`
+# environment, not of the repository: that environment takes jobs on core-v* tags only, which only admins may push
+# (the repository's rules for tags). A workflow on any branch, this one run by hand included, never gets the key; run
+# by hand on a branch, this builds the same archive unsigned.
 on:
   push:
     tags:
@@ -43,6 +46,8 @@ jobs:
   build:
     # The iOS targets, and their simulator tests, need Xcode.
     runs-on: macos-15
+    # The signing key is in this environment, which takes core-v* tags only. Anything else runs with no environment.
+    environment: ${{ startsWith(github.ref, 'refs/tags/core-v') && 'release' || '' }}
     defaults:
       run:
         working-directory: kmp
@@ -80,14 +85,21 @@ jobs:
         run: ./gradlew test checkKotlinAbi
 
       - name: Build and sign the release
+        if: startsWith(github.ref, 'refs/tags/core-v')
         run: ./gradlew releaseArchive --no-configuration-cache
         env:
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.GPG_KEY_ID }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_KEY_PASSWORD }}
 
+      # No key off a release tag, and none of its properties set: an empty one would still count as given.
+      - name: Build the release, unsigned
+        if: ${{ !startsWith(github.ref, 'refs/tags/core-v') }}
+        run: ./gradlew releaseArchive --no-configuration-cache
+
       # Lokal's Maven repository would refuse an unsigned release. This says so here, where the cause is.
       - name: Check every file is signed
+        if: startsWith(github.ref, 'refs/tags/core-v')
         run: |
           files="$(unzip -Z1 build/maven-repository.zip | grep -Ev '/$|\.(asc|md5|sha1|sha256|sha512)$' | sort)"
           unsigned="$(comm -23 <(echo "$files") <(unzip -Z1 build/maven-repository.zip | grep '\.asc$' | sed 's/\.asc$//' | sort))"
