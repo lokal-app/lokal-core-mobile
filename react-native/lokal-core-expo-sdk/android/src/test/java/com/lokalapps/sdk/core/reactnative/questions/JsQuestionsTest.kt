@@ -105,6 +105,61 @@ class JsQuestionsTest {
         assertSame("The first stays", questions, JsQuestions.find("test.question"))
     }
 
+    /** A memory in a map, as the app's storage would keep it across launches. */
+    private val kept = mutableMapOf<String, Boolean>()
+    private val memory = JsFunctionMemory({ kept[it] ?: false }, { key, hasFunction -> kept[key] = hasFunction })
+
+    private fun optional(key: String, heard: MutableList<Boolean>) =
+        JsQuestions(key, 10_000, { heard += it }, { _, _, _ -> }, {}, optional = true, memory = memory).also { made += it }
+
+    @Test fun anOptionalQuestionJsNeverAnsweredIsNotWaitedFor() {
+        val heard = mutableListOf<Boolean>()
+        optional("test.optional", heard)
+        assertEquals("Nothing kept: the app may have no function, so the SDK doesn't wait for one", listOf(false), heard)
+    }
+
+    @Test fun anOptionalQuestionHearsWhatJsDidLast() {
+        kept["test.optional"] = true
+        val heard = mutableListOf<Boolean>()
+        val questions = optional("test.optional", heard)
+        assertEquals("JS set its function last time", listOf(true), heard)
+
+        questions.setJsHasFunction(false)
+        assertEquals("Kept for the next launch", false, kept["test.optional"])
+        questions.jsGone()
+        assertEquals("JS went away: what it did last, which is no function", listOf(true, false, false), heard)
+
+        questions.setJsHasFunction(true)
+        assertEquals(true, kept["test.optional"])
+        questions.jsGone()
+        assertEquals(listOf(true, false, false, true, true), heard)
+    }
+
+    @Test fun aRequiredQuestionKeepsNothingAndHearsTrueWhileJsMaySetItsFunction() {
+        val heard = mutableListOf<Boolean>()
+        val questions = JsQuestions("test.required", 10_000, { heard += it }, { _, _, _ -> }, {}, memory = memory).also { made += it }
+        questions.setJsHasFunction(false)
+        questions.jsGone()
+        assertEquals(listOf(true, false, true), heard)
+        assertTrue("A required question keeps nothing", kept.isEmpty())
+    }
+
+    /**
+     * How an SDK makes its questions, each form of it: these only have to compile. They're made to be forgotten at
+     * once: JsBridge.memory reads the app's storage, which a test hasn't got, and finds nothing.
+     */
+    @Test fun everyFormOfTheConstructorAnSdkWritesCompiles() {
+        val callback: (Boolean) -> Unit = {}
+        listOf(
+            JsQuestions("test.form.a"),
+            JsQuestions("test.form.b") {},
+            JsQuestions("test.form.c", 1_000) {},
+            JsQuestions("test.form.d", 1_000, callback),
+            JsQuestions("test.form.e", optional = true) {},
+            JsQuestions("test.form.f", 1_000, true, callback),
+        ).forEach { made += it }
+    }
+
     private suspend fun assertFails(start: String, block: suspend () -> Unit) {
         try {
             block()

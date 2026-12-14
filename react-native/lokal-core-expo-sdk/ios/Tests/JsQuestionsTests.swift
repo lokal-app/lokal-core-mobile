@@ -114,4 +114,61 @@ final class JsQuestionsTests: XCTestCase {
     XCTAssertTrue(JsQuestions.find("test.question") === questions)
     XCTAssertNil(JsQuestions.find("nobody.asks"))
   }
+
+  /// A memory in a dictionary, as the app's defaults would keep it across launches.
+  private var kept: [String: Bool] = [:]
+  private var memory: JsFunctionMemory {
+    JsFunctionMemory(recall: { [unowned self] in kept[$0] ?? false }, remember: { [unowned self] in kept[$0] = $1 })
+  }
+
+  private func question(_ key: String, optional: Bool, heard: @escaping (Bool) -> Void) -> JsQuestions {
+    let made = JsQuestions(key: key, wait: 10, optional: optional, memory: memory, onJsFunction: heard, emit: { _, _, _ in })
+    self.made.append(made)
+    return made
+  }
+
+  func testAnOptionalQuestionJsNeverAnsweredIsNotWaitedFor() {
+    var heard: [Bool] = []
+    _ = question("test.optional", optional: true) { heard.append($0) }
+    XCTAssertEqual(heard, [false], "Nothing kept: the app may have no function, so the SDK doesn't wait for one")
+  }
+
+  func testAnOptionalQuestionHearsWhatJsDidLast() {
+    kept["test.optional"] = true
+    var heard: [Bool] = []
+    let optional = question("test.optional", optional: true) { heard.append($0) }
+    XCTAssertEqual(heard, [true], "JS set its function last time")
+
+    optional.setJsHasFunction(false)
+    XCTAssertEqual(kept["test.optional"], false, "Kept for the next launch")
+    JsQuestions.jsGone()
+    XCTAssertEqual(heard, [true, false, false], "JS went away: what it did last, which is no function")
+
+    optional.setJsHasFunction(true)
+    XCTAssertEqual(kept["test.optional"], true)
+    JsQuestions.jsGone()
+    XCTAssertEqual(heard, [true, false, false, true, true])
+  }
+
+  func testARequiredQuestionKeepsNothingAndHearsTrueWhileJsMaySetItsFunction() {
+    var heard: [Bool] = []
+    let required = question("test.required", optional: false) { heard.append($0) }
+    required.setJsHasFunction(false)
+    JsQuestions.jsGone()
+    XCTAssertEqual(heard, [true, false, true])
+    XCTAssertTrue(kept.isEmpty, "A required question keeps nothing")
+  }
+
+  /// What the app's defaults keep is what the next launch's question hears.
+  func testTheDefaultsKeepWhatJsDidForTheNextLaunch() throws {
+    let suite = "lokal.core.reactnative.questions.tests.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let memory = JsFunctionMemory.defaults(defaults)
+    XCTAssertFalse(memory.recall("test.optional"), "Nothing kept yet")
+    memory.remember("test.optional", true)
+    XCTAssertTrue(JsFunctionMemory.defaults(try XCTUnwrap(UserDefaults(suiteName: suite))).recall("test.optional"))
+    memory.remember("test.optional", false)
+    XCTAssertFalse(memory.recall("test.optional"))
+  }
 }

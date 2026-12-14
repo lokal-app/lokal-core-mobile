@@ -4,8 +4,10 @@ import Foundation
 // JsQuestions.swift needs nothing of Expo's, so its tests run without an app (Package.swift). What ties the
 // questions to Core's module is here.
 public extension JsQuestions {
-  convenience init(key: String, waitSeconds: Int = 30, onJsFunction: @escaping (Bool) -> Void = { _ in }) {
-    self.init(key: key, wait: TimeInterval(waitSeconds), onJsFunction: onJsFunction, emit: JsBridge.shared.emit)
+  convenience init(key: String, waitSeconds: Int = 30, optional: Bool = false, onJsFunction: @escaping (Bool) -> Void = { _ in }) {
+    let defaults = UserDefaults(suiteName: JsFunctionMemory.suiteName) ?? .standard
+    self.init(key: key, wait: TimeInterval(waitSeconds), optional: optional, memory: .defaults(defaults),
+              onJsFunction: onJsFunction, emit: JsBridge.shared.emit)
   }
 }
 

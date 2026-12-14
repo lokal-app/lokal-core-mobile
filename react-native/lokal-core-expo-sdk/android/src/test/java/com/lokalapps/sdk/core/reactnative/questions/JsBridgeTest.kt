@@ -16,7 +16,7 @@ class JsBridgeTest {
     private val second = LokalCoreModule()
     private val available = mutableListOf<Boolean>()
     // A module Expo never created can't send, so the questions don't send: they wait for an answer until JS goes away.
-    private val questions = JsQuestions("test.bridge", 10_000, { available += it }, { _, _, _ -> }) {}
+    private val questions = JsQuestions("test.bridge", 10_000, { available += it }, { _, _, _ -> }, {})
 
     @After fun detachAll() {
         JsBridge.detach(first)
