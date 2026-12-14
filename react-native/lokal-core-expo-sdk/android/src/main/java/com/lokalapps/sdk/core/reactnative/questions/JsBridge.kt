@@ -1,5 +1,6 @@
 package com.lokalapps.sdk.core.reactnative.questions
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.facebook.react.ReactApplication
@@ -8,6 +9,9 @@ import com.lokalapps.sdk.core.logging.Log
 import com.lokalapps.sdk.core.reactnative.LokalCoreModule
 
 internal const val JS_QUESTION_EVENT = "onJsQuestion"
+
+/** The file optional questions keep what JS did in ([JsFunctionMemory]): Core's own, so no app's or SDK's keys meet it. */
+internal const val JS_FUNCTION_MEMORY_FILE = "lokal.core.reactnative.questions"
 
 /** Core's module while JS runs: it carries every SDK's questions to JS ([JsQuestions]). */
 internal object JsBridge {
@@ -46,6 +50,24 @@ internal object JsBridge {
             throw JsAnswerException("JS isn't running, so it can't answer $key: ${e.message}")
         }
     }
+
+    /**
+     * What optional questions keep, one value per key, in the app's own storage. Before Core starts there's no app to
+     * keep it in: nothing is recalled then, and nothing kept, with a warning.
+     */
+    val memory = JsFunctionMemory(
+        recall = { key -> preferences()?.getBoolean(key, false) ?: false },
+        remember = { key, hasFunction ->
+            val preferences = preferences()
+            if (preferences == null) {
+                Log.w { "JS set or removed its $key function before Core started, so the next launch won't know it did." }
+            } else {
+                preferences.edit().putBoolean(key, hasFunction).apply()
+            }
+        },
+    )
+
+    private fun preferences() = HostApp.application?.getSharedPreferences(JS_FUNCTION_MEMORY_FILE, Context.MODE_PRIVATE)
 
     /**
      * Starts React Native without a screen when no JS is running, as when a push started the app. The app's

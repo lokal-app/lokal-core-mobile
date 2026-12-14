@@ -21,6 +21,11 @@ public struct JsAnswerError: LocalizedError {
 /// may still set it: when this is made, before JS runs, and when JS went away. So an SDK sets its stand-in providers
 /// there, and making its questions at launch is all its setup. Make one per key, for the app's life: a second one for
 /// a key is a programming error, and stops the app.
+///
+/// An `optional` question is one an app may leave unanswered, never setting a function for it. Before JS runs, native
+/// can't know which app this is, so it hears what JS did last: when this is made and when JS went away,
+/// `onJsFunction` gets whether JS had a function for the key when it last set or removed one, which Core keeps across
+/// launches (false when JS never did either). A required question, the default, hears true then.
 public final class JsQuestions: @unchecked Sendable {
   public typealias Answer = Result<[String: Any]?, Error>
 
@@ -41,6 +46,8 @@ public final class JsQuestions: @unchecked Sendable {
 
   public let key: String
   private let wait: TimeInterval
+  private let optional: Bool
+  private let memory: JsFunctionMemory
   private let onJsFunction: (Bool) -> Void
   private let emit: (String, String, [String: Any]) throws -> Void
   private let lock = NSLock()
@@ -48,11 +55,15 @@ public final class JsQuestions: @unchecked Sendable {
   private var notSent: [String: Question] = [:]
   private var sent: [String: Question] = [:]
 
-  /// What an SDK calls is `init(key:waitSeconds:onJsFunction:)`, in JsBridge.swift: it sends through Core's module.
-  /// This one takes a short `wait` and an `emit` in its place, for tests.
-  init(key: String, wait: TimeInterval, onJsFunction: @escaping (Bool) -> Void, emit: @escaping (String, String, [String: Any]) throws -> Void) {
+  /// What an SDK calls is `init(key:waitSeconds:optional:onJsFunction:)`, in JsBridge.swift: it sends through Core's
+  /// module, and keeps what JS did in the app's defaults. This one takes a short `wait`, an `emit` and a `memory` in
+  /// their place, for tests.
+  init(key: String, wait: TimeInterval, optional: Bool = false, memory: JsFunctionMemory = .none,
+       onJsFunction: @escaping (Bool) -> Void, emit: @escaping (String, String, [String: Any]) throws -> Void) {
     self.key = key
     self.wait = wait
+    self.optional = optional
+    self.memory = memory
     self.onJsFunction = onJsFunction
     self.emit = emit
     let first = Self.registryLock.withLock { () -> Bool in
@@ -61,8 +72,11 @@ public final class JsQuestions: @unchecked Sendable {
       return true
     }
     precondition(first, "JsQuestions for \(key) exist already. Make one per key, for the app's life.")
-    onJsFunction(true)
+    onJsFunction(mayAnswer)
   }
+
+  /// What `onJsFunction` hears while JS may still set its function: true, or for an optional question what JS did last.
+  private var mayAnswer: Bool { optional ? memory.recall(key) : true }
 
   static func find(_ key: String) -> JsQuestions? {
     registryLock.withLock { all[key] }
@@ -97,6 +111,7 @@ public final class JsQuestions: @unchecked Sendable {
   }
 
   func setJsHasFunction(_ set: Bool) {
+    if optional { memory.remember(key, set) }
     let ready = lock.withLock { () -> [String: Question] in
       jsHasFunction = set
       guard set else { return [:] }
@@ -134,7 +149,7 @@ public final class JsQuestions: @unchecked Sendable {
       return failed
     }
     failed.forEach { $0.finish(.failure(JsAnswerError(message: "JS went away before it answered \(key)."))) }
-    onJsFunction(true)
+    onJsFunction(mayAnswer)
   }
 
   private func dispatch(_ callId: String, _ question: Question) {
@@ -171,4 +186,21 @@ public final class JsQuestions: @unchecked Sendable {
       return question
     }
   }
+}
+
+/// Where an optional question keeps, across launches, whether JS had its function when it last set or removed one.
+struct JsFunctionMemory {
+  let recall: (String) -> Bool
+  let remember: (String, Bool) -> Void
+
+  /// Keeps nothing: what a required question has, and tests that don't look.
+  static let none = JsFunctionMemory(recall: { _ in false }, remember: { _, _ in })
+
+  /// One value per key in `defaults`. Core's own suite, so an app's keys and its SDKs' don't meet it.
+  static func defaults(_ defaults: UserDefaults) -> JsFunctionMemory {
+    JsFunctionMemory(recall: { defaults.bool(forKey: $0) }, remember: { defaults.set($1, forKey: $0) })
+  }
+
+  /// The suite `init(key:waitSeconds:optional:onJsFunction:)` uses.
+  static let suiteName = "lokal.core.reactnative.questions"
 }

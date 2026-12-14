@@ -25,6 +25,11 @@ class JsAnswerException(message: String) : Exception(message)
  * may still set it: when this is made, before JS runs, and when JS went away. So an SDK sets its stand-in providers
  * there, and making its questions at app start is all its setup. Make one per key, for the app's life: a second
  * one for a key throws IllegalStateException.
+ *
+ * An [optional] question is one an app may leave unanswered, never setting a function for it. Before JS runs, native
+ * can't know which app this is, so it hears what JS did last: when this is made and when JS went away, [onJsFunction]
+ * gets whether JS had a function for the key when it last set or removed one, which Core keeps across launches (false
+ * when JS never did either). A required question, the default, hears true then.
  */
 class JsQuestions internal constructor(
     val key: String,
@@ -32,17 +37,26 @@ class JsQuestions internal constructor(
     private val onJsFunction: (available: Boolean) -> Unit,
     private val emit: (key: String, callId: String, payload: Map<String, Any?>) -> Unit,
     private val startJsIfNeeded: () -> Unit,
+    private val optional: Boolean = false,
+    private val memory: JsFunctionMemory = JsFunctionMemory.none,
 ) {
-    constructor(key: String, waitMillis: Long = 30_000, onJsFunction: (available: Boolean) -> Unit = {}) :
-        this(key, waitMillis, onJsFunction, JsBridge::emit, JsBridge::startJsIfNeeded)
+    constructor(key: String, waitMillis: Long = 30_000, optional: Boolean = false, onJsFunction: (available: Boolean) -> Unit = {}) :
+        this(key, waitMillis, onJsFunction, JsBridge::emit, JsBridge::startJsIfNeeded, optional, JsBridge.memory)
+
+    // The constructor before [optional], kept as it was: `JsQuestions(key, waitMillis, onJsFunction)` still compiles.
+    // No defaults, so `JsQuestions(key)` only matches the one above.
+    constructor(key: String, waitMillis: Long, onJsFunction: (available: Boolean) -> Unit) : this(key, waitMillis, false, onJsFunction)
 
     private val jsHasFunction = MutableStateFlow(false)
     private val waiting = ConcurrentHashMap<String, CompletableDeferred<Map<String, Any?>?>>()
 
     init {
         check(all.putIfAbsent(key, this) == null) { "JsQuestions for $key exist already. Make one per key, for the app's life." }
-        onJsFunction(true)
+        onJsFunction(mayAnswer())
     }
+
+    /** What [onJsFunction] hears while JS may still set its function: true, or for an optional question what JS did last. */
+    private fun mayAnswer(): Boolean = if (optional) memory.recall(key) else true
 
     /**
      * Asks JS, with [payload] for the SDK's TS (records and maps are fine). JS's data, or null when JS answered with
@@ -76,6 +90,7 @@ class JsQuestions internal constructor(
     }
 
     internal fun setJsHasFunction(set: Boolean) {
+        if (optional) memory.remember(key, set)
         jsHasFunction.value = set
         onJsFunction(set)
     }
@@ -92,7 +107,7 @@ class JsQuestions internal constructor(
         waiting.keys.toList().forEach { callId ->
             waiting.remove(callId)?.completeExceptionally(JsAnswerException("JS went away before it answered $key."))
         }
-        onJsFunction(true)
+        onJsFunction(mayAnswer())
     }
 
     // This wait's own timeout reaches the SDK as a failure, not as a cancellation. The caller's own cancellation or
@@ -116,5 +131,16 @@ class JsQuestions internal constructor(
         fun forget(questions: JsQuestions) {
             all.remove(questions.key, questions)
         }
+    }
+}
+
+/** Where an optional question keeps, across launches, whether JS had its function when it last set or removed one. */
+internal class JsFunctionMemory(
+    val recall: (key: String) -> Boolean,
+    val remember: (key: String, hasFunction: Boolean) -> Unit,
+) {
+    companion object {
+        /** Keeps nothing: what a required question has, and tests that don't look. */
+        val none = JsFunctionMemory({ false }, { _, _ -> })
     }
 }
