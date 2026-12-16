@@ -458,7 +458,7 @@ if (DeviceLock.isLocked() && !DeviceLock.requestUnlock()) return
 
 - **`isLocked()`** says whether the phone is locked now. A phone with no screen lock is never locked.
 - **`requestUnlock()`** suspends while Android shows its own unlock screen over `HostApp.currentActivity`, and gives true once the phone is unlocked. With a lock that needs no PIN, pattern or password, such as swipe, it unlocks at once. When the phone isn't locked it gives true at once, with nothing shown.
-- **False** means the user backed out, or the system couldn't unlock. It's also false, with nothing shown and a warning in Core's log, when the app has no visible Activity, and on Android 7 (API 24 and 25), which can't be asked. The wait can't be cancelled: it ends when the system answers.
+- **False** means the user backed out, or the system couldn't unlock. It's also false, with nothing shown and a warning in Core's log, when the app has no visible Activity, and on Android 7 (API 24 and 25), which can't be asked. Cancelling the caller's coroutine ends the wait; the unlock screen stays until the user is done with it.
 - **iOS:** an app is never shown over the lock screen, so `isLocked()` is always false and `requestUnlock()` gives true at once.
 
 `core-app` depends only on the Kotlin standard library, kotlinx-coroutines and Core logging and, on Android, AndroidX App Startup and AndroidX Activity for Settings result delivery. Hosts that use AndroidX need `android.useAndroidX=true`, as usual.

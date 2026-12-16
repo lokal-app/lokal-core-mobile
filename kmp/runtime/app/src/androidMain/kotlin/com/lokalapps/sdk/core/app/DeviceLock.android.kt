@@ -9,7 +9,7 @@ import android.os.Looper
 import androidx.annotation.RequiresApi
 import com.lokalapps.sdk.core.logging.Log
 import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** Android's screen lock, through `KeyguardManager`. */
 actual object DeviceLock {
@@ -28,7 +28,7 @@ actual object DeviceLock {
             Log.w { "The phone is locked, and the app has no visible Activity to show the unlock screen over" }
             return false
         }
-        return suspendCoroutine { answer ->
+        return suspendCancellableCoroutine { answer ->
             // Activity calls belong on the main thread. The system answers there too, and so do Activity events, so
             // everything below runs on that one thread.
             onMainThread {
@@ -48,6 +48,14 @@ actual object DeviceLock {
                 }
                 destroyed = listener
                 HostApp.addActivityListener(listener)
+                // The caller stopped waiting: the unlock screen stays, as the system has no way to take it back, and
+                // its answer goes nowhere. Cancellation can come on any thread.
+                answer.invokeOnCancellation {
+                    onMainThread {
+                        answered = true
+                        HostApp.removeActivityListener(listener)
+                    }
+                }
                 try {
                     if (over.isDestroyed) finish(false) else dismissKeyguard(keyguard, over, ::finish)
                 } catch (e: Exception) {

@@ -17,6 +17,7 @@ expect object DeviceLock {
      *
      * False when the user backs out or the system can't unlock. Also false, with nothing shown, when the app has no
      * visible Activity to show the unlock screen over, and on Android 7 (API 24 and 25), which can't be asked.
+     * Cancelling the caller's coroutine ends the wait; the unlock screen stays until the user is done with it.
      */
     suspend fun requestUnlock(): Boolean
 }

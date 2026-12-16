@@ -35,6 +35,8 @@ kotlin {
             // api: SdkInitializer, public, extends App Startup's Initializer.
             api(libs.androidx.startup)
             implementation(libs.androidx.activity)
+            // DeviceLock's wait for the system's unlock screen, which a caller can cancel.
+            implementation(libs.coroutines.core)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
