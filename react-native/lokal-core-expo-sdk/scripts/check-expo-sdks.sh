@@ -49,7 +49,7 @@ else
 fi
 
 platform=all
-core="$(node -p "require('$package/package.json').lokalCoreSdk.nativeVersion")"
+core="$(node -p "require('$package/package.json').version")"
 if [ "$(uname)" != Darwin ]; then
   platform=android
   echo "Not a Mac: checking Android only."

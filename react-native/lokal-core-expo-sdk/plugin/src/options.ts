@@ -28,23 +28,23 @@ export type LokalCorePluginProps = {
   ios?: unknown;
 };
 
-type PackageJson = { name: string; version: string; lokalCoreSdk?: { nativeVersion?: unknown; iosMinimum?: unknown } };
+type PackageJson = { name: string; version: string; lokalCoreSdk?: { iosMinimum?: unknown } };
 
 // Compiled to plugin/build, at the same depth as plugin/src.
 export const pkg: PackageJson = JSON.parse(
   fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'),
 );
 
-/** The Core SDK version this package builds against: its runtime and its Gradle plugins. */
+/** The Core SDK version this package builds against, its runtime and its Gradle plugins: the package's own version. */
 export const CORE_SDK_VERSION = requireCoreSdkVersion(pkg);
 
 /** The app's one Kotlin project, shipped inside this package. */
 export const KMP_HOST_DIR = path.resolve(__dirname, '..', '..', 'kmp-host');
 
 export function requireCoreSdkVersion(packageJson: PackageJson | undefined): string {
-  const version = packageJson?.lokalCoreSdk?.nativeVersion;
+  const version: unknown = packageJson?.version;
   if (typeof version !== 'string' || !version.trim()) {
-    throw new Error('withLokalCore: package.json must declare lokalCoreSdk.nativeVersion.');
+    throw new Error('withLokalCore: package.json must declare version.');
   }
   return version.trim();
 }

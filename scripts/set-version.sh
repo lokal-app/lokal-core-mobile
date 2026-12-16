@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Sets Core's version everywhere it's kept: coreSdkVersion, the React Native package's version and
-# lokalCoreSdk.nativeVersion, and the test app's pin. Refreshes the lock file.
+# Sets Core's version everywhere it's kept: coreSdkVersion, the React Native package's version, and the test app's
+# pin. Refreshes the lock file.
 #
 #   scripts/set-version.sh <version>
 #
@@ -24,7 +24,7 @@ const edit = (file, change) => {
   change(json);
   fs.writeFileSync(file, JSON.stringify(json, null, 2) + '\n');
 };
-edit(packageFile, (pkg) => { pkg.version = version; pkg.lokalCoreSdk.nativeVersion = version; });
+edit(packageFile, (pkg) => { pkg.version = version; });
 edit(appFile, (app) => { app.dependencies[name] = version; });
 EOF
 (cd "$rn_dir" && npm install --no-audit --no-fund > /dev/null)

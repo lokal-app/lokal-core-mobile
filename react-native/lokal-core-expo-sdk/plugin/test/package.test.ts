@@ -10,8 +10,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), '
 test('package and Core are at one version, and the package ships no Maven artifacts', () => {
   const gradleProperties = fs.readFileSync(path.join(packageRoot, '../../kmp/gradle.properties'), 'utf8');
   const gradleVersion = /^coreSdkVersion=(.+)$/m.exec(gradleProperties)?.[1];
-  assert.equal(pkg.version, pkg.lokalCoreSdk.nativeVersion);
-  assert.equal(gradleVersion, pkg.lokalCoreSdk.nativeVersion);
+  assert.equal(gradleVersion, pkg.version);
   // Core's Kotlin artifacts come from Maven Central, by this version.
   assert.ok(!pkg.files.includes('maven'));
   assert.doesNotMatch(pkg.scripts.prepack, /publishToMavenLocal/);
