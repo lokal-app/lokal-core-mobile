@@ -14,11 +14,10 @@ import java.time.Duration
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.ExecutionException
-import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
-import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLException
 
 internal data class FrameworkDownloadOptions(
@@ -66,13 +65,13 @@ internal fun downloadFrameworkArchive(
         .connectTimeout(Duration.ofMillis(options.connectTimeoutMillis.toLong()))
         .followRedirects(HttpClient.Redirect.NORMAL)
         .build()
-    val timer = ScheduledThreadPoolExecutor(1) { runnable ->
-        Thread(runnable, "framework-download-timeout").apply { isDaemon = true }
-    }.apply { removeOnCancelPolicy = true }
+    val reader = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "framework-download-read").apply { isDaemon = true }
+    }
     try {
         for (attempt in 1..options.maxAttempts) {
             try {
-                downloadAttempt(client, uri, archive, options, deadline, timer)
+                downloadAttempt(client, uri, archive, options, deadline, reader)
                 return
             } catch (failure: RetryableDownloadException) {
                 if (attempt == options.maxAttempts) {
@@ -91,7 +90,7 @@ internal fun downloadFrameworkArchive(
         Thread.currentThread().interrupt()
         throw InterruptedIOException("Framework download interrupted").apply { initCause(interrupted) }
     } finally {
-        timer.shutdownNow()
+        reader.shutdownNow()
     }
 }
 
@@ -101,7 +100,7 @@ private fun downloadAttempt(
     archive: Path,
     options: FrameworkDownloadOptions,
     deadline: Long,
-    timer: ScheduledExecutorService,
+    reader: ExecutorService,
 ) {
     val remaining = remainingTime(deadline)
     val request = HttpRequest.newBuilder(uri).timeout(Duration.ofNanos(remaining)).GET().build()
@@ -137,7 +136,7 @@ private fun downloadAttempt(
         Files.newOutputStream(archive).use { output ->
             val buffer = ByteArray(65536)
             while (true) {
-                val length = readWithTimeout(input, buffer, options.readTimeoutMillis, deadline, timer)
+                val length = readWithTimeout(input, buffer, options.readTimeoutMillis, deadline, reader)
                 if (length < 0) break
                 // Disk failures are not network failures and must not be retried.
                 output.write(buffer, 0, length)
@@ -147,41 +146,37 @@ private fun downloadAttempt(
     remainingTime(deadline)
 }
 
+// The read runs on the reader's thread, and this thread waits for it. A read on this thread couldn't be relied on to
+// stop for an interrupt: Java 17's HTTP response stream swallows one that comes while it waits for data.
 private fun readWithTimeout(
     input: InputStream,
     buffer: ByteArray,
     idleTimeoutMillis: Int,
     deadline: Long,
-    timer: ScheduledExecutorService,
+    reader: ExecutorService,
 ): Int {
     if (Thread.currentThread().isInterrupted) throw InterruptedException()
     val remaining = remainingTime(deadline)
     val timeout = minOf(remaining, TimeUnit.MILLISECONDS.toNanos(idleTimeoutMillis.toLong()))
-    val state = AtomicReference<Any?>()
-    val completed = Any()
-    val failure = timeoutFailure(timeout == remaining)
-    val alarm = timer.schedule({
-        if (state.compareAndSet(null, failure)) {
-            // Closing the HTTP body cancels its subscription and unblocks a waiting read.
-            try { input.close() } catch (_: IOException) { }
-        }
-    }, timeout, TimeUnit.NANOSECONDS)
+    val read = reader.submit<Int> { input.read(buffer) }
     try {
-        val length = try {
-            input.read(buffer)
-        } catch (io: IOException) {
-            (state.get() as? IOException)?.let { throw it }
-            if (Thread.currentThread().isInterrupted || io.cause is InterruptedException) {
-                throw InterruptedException("Framework download interrupted")
-            }
-            throw RetryableDownloadException("Network failure while reading framework", io)
-        }
-        if (!state.compareAndSet(null, completed)) throw state.get() as IOException
-        return length
-    } finally {
-        state.compareAndSet(null, completed)
-        alarm.cancel(false)
+        return read.get(timeout, TimeUnit.NANOSECONDS)
+    } catch (failure: TimeoutException) {
+        stopRead(input)
+        throw timeoutFailure(timeout == remaining)
+    } catch (interrupted: InterruptedException) {
+        stopRead(input)
+        throw interrupted
+    } catch (failure: ExecutionException) {
+        val cause = failure.cause
+        if (cause is IOException) throw RetryableDownloadException("Network failure while reading framework", cause)
+        throw cause ?: failure
     }
+}
+
+// Closing the HTTP body cancels its subscription and unblocks a waiting read.
+private fun stopRead(input: InputStream) {
+    try { input.close() } catch (_: IOException) { }
 }
 
 private fun remainingTime(deadline: Long): Long {

@@ -213,6 +213,40 @@ class FrameworkDownloadTest {
         assertEquals(1, requests.get())
     }
 
+    // Java 17's HTTP response stream swallows an interrupt while it waits for data, so this case needs its own test:
+    // the interrupt comes only once the download is waiting for the body's second byte.
+    @Test fun `an interrupt while the body is read stops the download`() = withArchive { archive ->
+        val failure = AtomicReference<Throwable>()
+        val interrupted = AtomicBoolean()
+        withHttpServer({ exchange ->
+            exchange.sendResponseHeaders(200, 0)
+            exchange.responseBody.write(1)
+            exchange.responseBody.flush()
+            Thread.sleep(3000)
+        }) { uri ->
+            val worker = Thread {
+                try { downloadFrameworkArchive(uri, archive, options()) }
+                catch (caught: Throwable) { failure.set(caught); interrupted.set(Thread.currentThread().isInterrupted) }
+            }
+            worker.start()
+            try {
+                // The first byte is on disk, so the next read has begun or is about to.
+                val waitUntil = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
+                while ((!Files.exists(archive) || Files.size(archive) < 1) && System.nanoTime() < waitUntil) Thread.sleep(10)
+                assertEquals(1, Files.size(archive))
+                Thread.sleep(200)
+                worker.interrupt()
+                worker.join(2000)
+                assertFalse(worker.isAlive)
+                assertTrue(failure.get() is InterruptedIOException, "was ${failure.get()}")
+                assertTrue(interrupted.get())
+            } finally {
+                worker.interrupt()
+                worker.join(2000)
+            }
+        }
+    }
+
     private fun options(read: Int = 3000, total: Int = 5000, attempts: Int = 3) =
         FrameworkDownloadOptions(1000, read, total, attempts, 10)
 
