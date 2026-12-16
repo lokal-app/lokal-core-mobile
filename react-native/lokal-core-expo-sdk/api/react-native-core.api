@@ -25,8 +25,10 @@ core member JsObjectCache.get(id: string): T | undefined
 core member JsObjectCache.getOrCreate(id: string, create: () => T): T
 core member JsObjectCache.release(id: string): void
 core member LokalCore.answerQuestions<P>(key: string, answerer: QuestionAnswerer<P> | null): boolean
+core member LokalCore.isDeviceLocked(): boolean
 core member LokalCore.permissionState(permission: Permission): Promise<PermissionState>
 core member LokalCore.requestPermission<P extends Permission>(permission: P, onStep?: (step: PermissionStep<P>) => boolean | Promise<boolean>): Promise<PermissionState>
+core member LokalCore.requestUnlock(): Promise<boolean>
 core member LokalCore.setAppLinesPrinted(printed: boolean): void
 core member LokalCore.setLogger(logger: LokalLogger | null): void
 core member LokalLogger.destroy(): void

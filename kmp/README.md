@@ -49,7 +49,7 @@ kmp/
 | `core-identity` | Reusable SDK identity metadata |
 | `core-logging` | Shared Log object, its own printer, host logger contract, log listeners and lazy prefix formatting |
 | `core-images` | `RemoteImages`: small images from https links, checked, scaled and kept in memory |
-| `core-app` | `HostApp`: the app an SDK runs inside. The `Application`, the visible Activity and SDK startup hooks on Android; the top view controller on iOS |
+| `core-app` | `HostApp`: the app an SDK runs inside. The `Application`, the visible Activity and SDK startup hooks on Android; the top view controller on iOS. `DeviceLock`: whether the phone is locked, and the system's unlock screen |
 | `core-permissions` | `Permissions`: checks and asks for permissions, for every SDK and the app, one prompt at a time |
 | `core-permissions-microphone` | iOS's microphone for `Permissions`. Optional, never part of `core-runtime`: only an SDK that records audio brings it (see Permissions) |
 | `core-test-kit` | Test helpers for SDK tests: `RecordingLogger`, `runSdkTest`, JSON fixtures. Never part of `core-runtime` |
@@ -449,6 +449,17 @@ Publish Core locally before running these fixtures. The fixture's tests run as A
   ```
 - **iOS:** `topViewController()`: the view controller the user sees, following anything presented on top. Looked up fresh each time; `null` when there's no key window. Main thread only.
 - **iOS, control coming back:** `HostApp.onReturnAfterLeaving(leaveTimeout) { left -> … }` tells the SDK when the user is back after the app opened something outside itself (Settings, another app's URL scheme). The app has to leave first, then become active again: a system alert just dismissed also makes the app active without it ever leaving, so that alone doesn't count. If the app hasn't left within `leaveTimeout`, the open resolved without a real switch and the callback fires then with `left = false`. Fires at most once, on the main queue; the returned `ReturnWatch` can be `cancel()`led to stop waiting without being told. Main thread only.
+
+`DeviceLock`, in the same module and callable from common code, is the phone's screen lock. An Android app can be shown over the lock screen, so before it shows something private it asks:
+
+```kotlin
+if (DeviceLock.isLocked() && !DeviceLock.requestUnlock()) return
+```
+
+- **`isLocked()`** says whether the phone is locked now. A phone with no screen lock is never locked.
+- **`requestUnlock()`** suspends while Android shows its own unlock screen over `HostApp.currentActivity`, and gives true once the phone is unlocked. With a lock that needs no PIN, pattern or password, such as swipe, it unlocks at once. When the phone isn't locked it gives true at once, with nothing shown.
+- **False** means the user backed out, or the system couldn't unlock. It's also false, with nothing shown and a warning in Core's log, when the app has no visible Activity, and on Android 7 (API 24 and 25), which can't be asked. The wait can't be cancelled: it ends when the system answers.
+- **iOS:** an app is never shown over the lock screen, so `isLocked()` is always false and `requestUnlock()` gives true at once.
 
 `core-app` depends only on the Kotlin standard library, kotlinx-coroutines and Core logging and, on Android, AndroidX App Startup and AndroidX Activity for Settings result delivery. Hosts that use AndroidX need `android.useAndroidX=true`, as usual.
 

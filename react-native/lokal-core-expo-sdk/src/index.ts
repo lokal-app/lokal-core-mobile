@@ -99,6 +99,8 @@ declare class LokalCoreModule extends NativeModule<{ onJsQuestion(event: JsQuest
   permissionNextStep(permission: Permission): Promise<string | null>;
   /** Takes the step (JSON text) and gives the state afterwards. */
   permissionTakeStep(step: string): Promise<PermissionState>;
+  isDeviceLocked(): boolean;
+  requestUnlock(): Promise<boolean>;
 }
 
 function stepFrom<P extends Permission>(json: string | null): PermissionStep<P> | null {
@@ -286,5 +288,26 @@ export const LokalCore = {
     const step = stepFrom<P>(await coreModule.permissionNextStep(permission));
     if (step == null || (onStep != null && !(await onStep(step)))) return coreModule.permissionState(permission);
     return coreModule.permissionTakeStep(JSON.stringify(step));
+  },
+
+  /**
+   * Whether the phone is locked now. An Android app can be shown over the lock screen, so ask before showing something
+   * private. A phone with no screen lock is never locked. Always false on iOS, where an app is never shown over the
+   * lock screen.
+   */
+  isDeviceLocked(): boolean {
+    return coreModule.isDeviceLocked();
+  },
+
+  /**
+   * Asks the system to unlock the phone, and gives true once it's unlocked. Android shows its own unlock screen over
+   * the app; with a lock that needs no PIN, pattern or password, such as swipe, it unlocks at once. True at once, with
+   * nothing shown, when the phone isn't locked, and always on iOS.
+   *
+   * False when the user backs out or the system can't unlock. Also false, with nothing shown, when the app has no
+   * screen to show the unlock screen over, and on Android 7, which can't be asked.
+   */
+  requestUnlock(): Promise<boolean> {
+    return coreModule.requestUnlock();
   },
 };

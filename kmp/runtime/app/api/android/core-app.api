@@ -16,6 +16,12 @@ public final class com/lokalapps/sdk/core/app/ActivityListener$DefaultImpls {
 	public static fun onStopped (Lcom/lokalapps/sdk/core/app/ActivityListener;Landroid/app/Activity;)V
 }
 
+public final class com/lokalapps/sdk/core/app/DeviceLock {
+	public static final field INSTANCE Lcom/lokalapps/sdk/core/app/DeviceLock;
+	public final fun isLocked ()Z
+	public final fun requestUnlock (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class com/lokalapps/sdk/core/app/HostApp {
 	public static final field INSTANCE Lcom/lokalapps/sdk/core/app/HostApp;
 	public final fun addActivityListener (Lcom/lokalapps/sdk/core/app/ActivityListener;)V

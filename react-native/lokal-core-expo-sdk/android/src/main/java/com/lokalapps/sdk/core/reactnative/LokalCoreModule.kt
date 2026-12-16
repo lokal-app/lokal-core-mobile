@@ -1,5 +1,6 @@
 package com.lokalapps.sdk.core.reactnative
 
+import com.lokalapps.sdk.core.app.DeviceLock
 import com.lokalapps.sdk.core.logging.Log
 import com.lokalapps.sdk.core.reactnative.json.toBridgeMap
 import com.lokalapps.sdk.core.reactnative.kmphost.LokalBridgePermissions
@@ -14,7 +15,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 
-/** What Core offers every Lokal SDK in the app: the one logger they all share, their questions for JS, and permissions. */
+/** What Core offers every Lokal SDK in the app: the one logger they all share, their questions for JS, permissions, and the phone's lock. */
 class LokalCoreModule : Module() {
     override fun definition() = ModuleDefinition {
         Name("LokalCore")
@@ -56,5 +57,9 @@ class LokalCoreModule : Module() {
         // A step as JSON text: JS answers it before Core takes it, and gets the state's name back.
         AsyncFunction("permissionNextStep") Coroutine { permission: String -> LokalBridgePermissions.nextStep(permission) }
         AsyncFunction("permissionTakeStep") Coroutine { step: String -> LokalBridgePermissions.takeStep(step) }
+
+        // Core's DeviceLock: whether the phone is locked, and the system's unlock screen.
+        Function("isDeviceLocked") { DeviceLock.isLocked() }
+        AsyncFunction("requestUnlock") Coroutine { -> DeviceLock.requestUnlock() }
     }
 }

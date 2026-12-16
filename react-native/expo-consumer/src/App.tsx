@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import CoreLogProbe from '../modules/core-log-probe';
+import LockPanel from './LockPanel';
 import PermissionsPanel from './PermissionsPanel';
 
 type Line = { id: number; level: string; text: string };
@@ -87,6 +88,7 @@ export default function App() {
   return (
     <View style={styles.screen}>
       <PermissionsPanel onResult={permissionResult} />
+      <LockPanel onResult={permissionResult} />
       <Text style={styles.title}>Lokal Core logger</Text>
       <Text style={styles.status}>
         Logger: {installed ? 'set' : 'not set'} · App lines: {appLinesPrinted ? 'printed' : 'not printed'}

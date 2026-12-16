@@ -1,5 +1,6 @@
 package com.lokalapps.sdk.core.reactnative.expo.probe
 
+import android.os.Build
 import com.lokalapps.sdk.core.logging.Log
 import com.lokalapps.sdk.core.reactnative.kmphost.LokalBridgeJson
 import com.lokalapps.sdk.core.reactnative.json.toBridgeMap
@@ -34,6 +35,15 @@ class CoreLogProbeModule : Module() {
         Function("jsonRoundTrip") { value: Map<String, Any?> ->
             val json = LokalBridgeJson.parse(LokalBridgeJson.toText(value.toJsonObject())) as JsonObject
             mapOf("text" to LokalBridgeJson.toText(json), "value" to json.toBridgeMap())
+        }
+
+        // Shows the app's screen over the lock screen, as an app does for something urgent, so Core's device lock
+        // can be checked while the phone is locked. Android 8.1 and newer.
+        Function("setShownOverLockScreen") { shown: Boolean ->
+            val activity = appContext.currentActivity ?: return@Function
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                activity.runOnUiThread { activity.setShowWhenLocked(shown); activity.setTurnScreenOn(shown) }
+            }
         }
     }
 }

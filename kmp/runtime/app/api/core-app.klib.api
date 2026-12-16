@@ -10,6 +10,11 @@ final class com.lokalapps.sdk.core.app/ReturnWatch { // com.lokalapps.sdk.core.a
     final fun cancel() // com.lokalapps.sdk.core.app/ReturnWatch.cancel|cancel(){}[0]
 }
 
+final object com.lokalapps.sdk.core.app/DeviceLock { // com.lokalapps.sdk.core.app/DeviceLock|null[0]
+    final fun isLocked(): kotlin/Boolean // com.lokalapps.sdk.core.app/DeviceLock.isLocked|isLocked(){}[0]
+    final suspend fun requestUnlock(): kotlin/Boolean // com.lokalapps.sdk.core.app/DeviceLock.requestUnlock|requestUnlock(){}[0]
+}
+
 final object com.lokalapps.sdk.core.app/HostApp { // com.lokalapps.sdk.core.app/HostApp|null[0]
     final fun onReturnAfterLeaving(kotlin.time/Duration, kotlin/Function1<kotlin/Boolean, kotlin/Unit>): com.lokalapps.sdk.core.app/ReturnWatch // com.lokalapps.sdk.core.app/HostApp.onReturnAfterLeaving|onReturnAfterLeaving(kotlin.time.Duration;kotlin.Function1<kotlin.Boolean,kotlin.Unit>){}[0]
     final fun topViewController(): platform.UIKit/UIViewController? // com.lokalapps.sdk.core.app/HostApp.topViewController|topViewController(){}[0]
