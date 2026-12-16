@@ -23,19 +23,36 @@ actual object DeviceLock {
             Log.w { "The phone is locked, and Android ${Build.VERSION.RELEASE} can't be asked to unlock it" }
             return false
         }
-        val activity = HostApp.currentActivity
-        if (activity == null) {
+        val over = HostApp.currentActivity
+        if (over == null) {
             Log.w { "The phone is locked, and the app has no visible Activity to show the unlock screen over" }
             return false
         }
         return suspendCoroutine { answer ->
-            // Activity calls belong on the main thread. The system answers there too, once.
+            // Activity calls belong on the main thread. The system answers there too, and so do Activity events, so
+            // everything below runs on that one thread.
             onMainThread {
+                var answered = false
+                var destroyed: ActivityListener? = null
+                fun finish(unlocked: Boolean) {
+                    if (answered) return
+                    answered = true
+                    destroyed?.let(HostApp::removeActivityListener)
+                    answer.resume(unlocked)
+                }
+                // The system doesn't answer once the Activity is destroyed, so its end is an answer too.
+                val listener = object : ActivityListener {
+                    override fun onDestroyed(activity: Activity) {
+                        if (activity === over) finish(!keyguard.isKeyguardLocked)
+                    }
+                }
+                destroyed = listener
+                HostApp.addActivityListener(listener)
                 try {
-                    dismissKeyguard(keyguard, activity) { unlocked -> answer.resume(unlocked) }
+                    if (over.isDestroyed) finish(false) else dismissKeyguard(keyguard, over, ::finish)
                 } catch (e: Exception) {
                     Log.unexpected("unlock_request_failed", emptyMap(), e) { "Could not ask the system to unlock the phone" }
-                    answer.resume(false)
+                    finish(false)
                 }
             }
         }

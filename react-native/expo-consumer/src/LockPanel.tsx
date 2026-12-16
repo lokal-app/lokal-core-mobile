@@ -5,9 +5,9 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import CoreLogProbe from '../modules/core-log-probe';
 
 /**
- * Checks Core's device lock: whether the phone is locked, and the system's unlock screen. On Android the first button
- * shows this app over the lock screen, so the other two can be pressed while the phone is locked. [onResult] gets
- * every answer, for the log below.
+ * Checks Core's device lock: whether the phone is locked, and the system's unlock screen. On Android 8.1 and newer the
+ * first button shows this app over the lock screen, so the other two can be pressed while the phone is locked.
+ * [onResult] gets every answer, for the log below.
  */
 export default function LockPanel({ onResult }: { onResult: (text: string) => void }) {
   const [overLockScreen, setOverLockScreen] = useState(false);
@@ -36,7 +36,7 @@ export default function LockPanel({ onResult }: { onResult: (text: string) => vo
     <View style={styles.panel}>
       <Text style={styles.title}>Device lock</Text>
       <View style={styles.buttons}>
-        {Platform.OS === 'android' && (
+        {Platform.OS === 'android' && Platform.Version >= 27 && (
           <Button label={overLockScreen ? 'Hide when locked' : 'Show when locked'} onPress={toggleOverLockScreen} />
         )}
         <Button label="Locked?" onPress={() => report(`isDeviceLocked → ${LokalCore.isDeviceLocked()}`)} />
