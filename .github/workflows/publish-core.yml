@@ -201,9 +201,8 @@ jobs:
         run: |
           core="$(sed -n 's/^coreSdkVersion=//p' ../kmp/gradle.properties)"
           version="$(node -p "require('./lokal-core-expo-sdk/package.json').version")"
-          native="$(node -p "require('./lokal-core-expo-sdk/package.json').lokalCoreSdk.nativeVersion")"
-          if [ "$version" != "$core" ] || [ "$native" != "$core" ]; then
-            echo "::error::Core is $core here, but the package is $version and takes Core $native. Set them together: scripts/set-version.sh."
+          if [ "$version" != "$core" ]; then
+            echo "::error::Core is $core here, but the package is $version. Set them together: scripts/set-version.sh."
             exit 1
           fi
           # The npm job takes it as it is: a version, and nothing else.

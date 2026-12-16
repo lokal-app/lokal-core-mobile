@@ -12,8 +12,7 @@
     "directory": "react-native/lokal-core-expo-sdk"
   },
   "lokalCoreSdk": {
-    "iosMinimum": "15.1",
-    "nativeVersion": "1.0.0-rc.6"
+    "iosMinimum": "15.1"
   },
   "main": "build/index.js",
   "types": "build/index.d.ts",

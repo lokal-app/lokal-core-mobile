@@ -216,8 +216,8 @@ MESSAGE
             function version_line(line, version,    name, i) {
                 sub(/^[[:space:]]+/, "", line); sub(/,?[[:space:]]*$/, "", line)
                 if (line == "coreSdkVersion=" version) return 1
-                names[1] = "version"; names[2] = "nativeVersion"; names[3] = "@lokal-dev/react-native-core"
-                for (i = 1; i <= 3; i++) if (line == "\"" names[i] "\": \"" version "\"") return 1
+                names[1] = "version"; names[2] = "@lokal-dev/react-native-core"
+                for (i = 1; i <= 2; i++) if (line == "\"" names[i] "\": \"" version "\"") return 1
                 return 0
             }
             /^(---|\+\+\+) / { next }
