@@ -57,7 +57,8 @@ actual object DeviceLock {
                     }
                 }
                 try {
-                    if (over.isDestroyed) finish(false) else dismissKeyguard(keyguard, over, ::finish)
+                    // Destroyed before this ran: the listener above won't hear of it, so it's answered the same way.
+                    if (over.isDestroyed) finish(!keyguard.isKeyguardLocked) else dismissKeyguard(keyguard, over, ::finish)
                 } catch (e: Exception) {
                     Log.unexpected("unlock_request_failed", emptyMap(), e) { "Could not ask the system to unlock the phone" }
                     finish(false)
