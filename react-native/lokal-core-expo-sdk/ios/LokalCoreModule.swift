@@ -2,7 +2,7 @@ import ExpoModulesCore
 import Foundation
 import LokalSdkKmp
 
-/// What Core offers every Lokal SDK in the app: the one logger they all share, their questions for JS, and permissions.
+/// What Core offers every Lokal SDK in the app: the one logger they all share, their questions for JS, permissions, and the phone's lock.
 public final class LokalCoreModule: Module {
   public func definition() -> ModuleDefinition {
     Name("LokalCore")
@@ -65,6 +65,14 @@ public final class LokalCoreModule: Module {
     }
     AsyncFunction("permissionTakeStep") { (step: String) async throws -> String in
       try await LokalBridgePermissions.shared.takeStep(step: step)
+    }
+
+    // Core's DeviceLock. An iOS app is never shown over the lock screen: never locked, and unlocked at once.
+    Function("isDeviceLocked") { () -> Bool in
+      DeviceLock.shared.isLocked()
+    }
+    AsyncFunction("requestUnlock") { () async throws -> Bool in
+      try await DeviceLock.shared.requestUnlock().boolValue
     }
   }
 }

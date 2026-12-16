@@ -7,6 +7,7 @@ It does these things:
 - **It holds the app's one Kotlin project.** Every Lokal SDK the app uses is built into it. On iOS that makes one framework with one copy of Core, so the SDKs share Core's state, such as the logger.
 - **It sets the logger** that every Lokal SDK writes to, from TypeScript.
 - **It checks and asks for permissions** (microphone, notifications, full screen), for the app and every Lokal SDK.
+- **It says whether the phone is locked,** and asks the system to unlock it, for an app shown over Android's lock screen.
 - **It passes Expo's new intents to Core** on Android, so an SDK's `HostApp.addIntentListener` hears every intent that opens or reaches a screen, including those Expo takes once React Native has loaded. An SDK's package needs no Expo hook of its own.
 
 Each Lokal SDK's own React Native package (for example Calling's) builds on this one.
@@ -107,6 +108,25 @@ const state = await LokalCore.requestPermission('FULL_SCREEN', async (step) => {
 - **Permissions:** `MICROPHONE`; `NOTIFICATIONS` (a dialog on Android 13 and newer; before, only the settings page); `FULL_SCREEN` (no dialog: Android 14's setting, then Xiaomi's or vivo's own page, whichever is off; always granted on iOS). An unknown name rejects the promise.
 - **Your app's setup:** Android's manifest must list the permission (`RECORD_AUDIO`, `POST_NOTIFICATIONS`, `USE_FULL_SCREEN_INTENT`); an SDK that needs one usually lists it. On iOS, asking for the microphone needs `NSMicrophoneUsageDescription` in Info.plist, or iOS ends the app. Without these, the permission is `UNAVAILABLE` and Core reports it.
 - **The microphone on iOS** comes from Core's optional `core-permissions-microphone` module, which only an SDK that records audio (Calling) brings. App Store Connect asks every app containing the microphone's API for `NSMicrophoneUsageDescription`, so an app without such an SDK doesn't contain it. When an SDK brings it, Core's host plugin adds a default description to Info.plist (your own text wins) and Core installs the module at launch, before any JS runs. Without it, `MICROPHONE` is `UNAVAILABLE` on iOS (`app.json`'s `permissions` adds it for your own features).
+
+## The phone's lock
+
+An Android app can be shown over the lock screen. Before it shows something private there, it asks whether the phone is locked, and asks the user to unlock it:
+
+```ts
+import { LokalCore } from '@lokal-dev/react-native-core';
+
+if (LokalCore.isDeviceLocked()) {
+  const unlocked = await LokalCore.requestUnlock();
+  if (!unlocked) return;
+}
+navigation.navigate('Wallet');
+```
+
+- **`isDeviceLocked()`** says whether the phone is locked now. A phone with no screen lock is never locked.
+- **`requestUnlock()`** asks the system to unlock the phone and gives true once it's unlocked. Android shows its own unlock screen over the app. With a lock that needs no PIN, pattern or password, such as swipe, it unlocks at once. When the phone isn't locked it gives true at once, with nothing shown.
+- **False** means the user backed out, or the system couldn't unlock. It's also false, with nothing shown, when the app has no screen to show the unlock screen over, and on Android 7, which can't be asked.
+- **iOS:** an app is never shown over the lock screen, so `isDeviceLocked()` is always false and `requestUnlock()` gives true at once.
 
 ## How it builds
 

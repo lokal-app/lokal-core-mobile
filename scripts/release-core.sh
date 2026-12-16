@@ -352,8 +352,12 @@ if [ -z "${pull_request:-}" ]; then
         git config --local "lokal-release.$tag.commit" "$(git rev-parse "refs/heads/$release_branch")"
         git push --quiet origin "$release_branch"
     fi
+    # The description's last line tells CodeRabbit not to review this pull request: it only sets the version. The
+    # line works from the description only, not from a comment.
     gh pr create --base main --head "$release_branch" --title "Release Core $version" \
-        --body "Sets the version to $version. Made by \`scripts/release-core.sh\`, which tags the merged commit \`$tag\`; the tag starts the release." > /dev/null
+        --body "Sets the version to $version. Made by \`scripts/release-core.sh\`, which tags the merged commit \`$tag\`; the tag starts the release.
+
+@coderabbitai ignore" > /dev/null
     # GitHub lists a pull request a moment after it's opened.
     tries=0
     found=''

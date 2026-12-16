@@ -9,6 +9,8 @@ declare class CoreLogProbeModule extends NativeModule {
   nonFatal(message: string, extras: Record<string, string>): void;
   iFromBackground(message: string): void;
   jsonRoundTrip(value: Record<string, unknown>): { text: string; value: Record<string, unknown> };
+  /** Android only: shows the app's screen over the lock screen, or stops. */
+  setShownOverLockScreen(shown: boolean): void;
 }
 
 export default requireNativeModule<CoreLogProbeModule>('CoreLogProbe');
