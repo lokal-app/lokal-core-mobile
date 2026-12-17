@@ -2,35 +2,46 @@ package com.lokalapps.sdk.core.buildtools.producer
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import com.sun.net.httpserver.HttpsConfigurator
+import com.sun.net.httpserver.HttpsServer
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.SocketException
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
+import java.security.KeyStore
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.SSLContext
+import kotlin.concurrent.thread
 import kotlin.test.*
 
 class FrameworkDownloadTest {
     @Test fun `retries transient status then downloads successfully`() = withArchive { archive ->
         val requests = AtomicInteger()
         val payload = ByteArray(1000) { it.toByte() }
-        val retries = mutableListOf<Pair<Int, Long>>()
+        val retries = mutableListOf<Triple<Int, Long, String>>()
         withHttpServer({ exchange ->
             if (requests.incrementAndGet() == 1) {
                 exchange.responseHeaders.add("Retry-After", "0")
                 exchange.sendResponseHeaders(503, -1)
             } else sendBytes(exchange, payload)
         }) { uri ->
-            downloadFrameworkArchive(uri, archive, options()) { attempt, delay -> retries += attempt to delay }
+            downloadFrameworkArchive(uri, archive, options()) { attempt, delay, reason ->
+                retries += Triple(attempt, delay, reason)
+            }
         }
         assertEquals(2, requests.get())
-        assertEquals(listOf(2 to 10L), retries)
+        assertEquals(listOf(Triple(2, 10L, "Framework server returned HTTP 503")), retries)
         assertContentEquals(payload, Files.readAllBytes(archive))
     }
 
@@ -42,12 +53,114 @@ class FrameworkDownloadTest {
             exchange.sendResponseHeaders(502, -1)
         }) { uri ->
             val failure = assertFailsWith<IOException> {
-                downloadFrameworkArchive(uri, archive, options()) { _, delay -> delays += delay }
+                downloadFrameworkArchive(uri, archive, options()) { _, delay, _ -> delays += delay }
             }
-            assertTrue(failure.message.orEmpty().contains("3 attempts"))
+            assertEquals("Framework download failed after 3 attempts: Framework server returned HTTP 502", failure.message)
         }
         assertEquals(3, requests.get())
         assertEquals(listOf(10L, 20L), delays)
+    }
+
+    // Java gives this failure no message, and Gradle prints only the outermost one.
+    @Test fun `says why each attempt failed`() = withArchive { archive ->
+        val closedPort = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+        val reasons = mutableListOf<String>()
+        val failure = assertFailsWith<IOException> {
+            downloadFrameworkArchive(URI("http://127.0.0.1:$closedPort/vendor.zip"), archive, options()) { _, _, reason ->
+                reasons += reason
+            }
+        }
+        assertEquals(2, reasons.size)
+        for (said in reasons + failure.message.orEmpty()) {
+            assertContains(said, "Network failure while requesting framework, caused by ConnectException")
+        }
+    }
+
+    @Test fun `doesn't repeat a redirect's URL, which may hold a token`() = withArchive { archive ->
+        for (location in listOf("https://cdn.example/a b.zip?token=secret", "/a b.zip?token=secret", "ftp://cdn.example/b.zip?token=secret")) {
+            withHttpServer({ exchange ->
+                exchange.responseHeaders.add("Location", location)
+                exchange.sendResponseHeaders(302, -1)
+            }) { uri ->
+                val failure = assertFailsWith<IOException> { downloadFrameworkArchive(uri, archive, options()) }
+                assertFalse("secret" in failure.message.orEmpty(), failure.message)
+            }
+        }
+    }
+
+    // The response is written by hand: Java's server wouldn't send a header with a control character in it.
+    @Test fun `doesn't repeat a header Java can't read, which may hold a token`() = withArchive { archive ->
+        ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { server ->
+            thread(isDaemon = true) {
+                try {
+                    while (true) server.accept().use { socket ->
+                        socket.getInputStream().read(ByteArray(65536))
+                        socket.getOutputStream().write(
+                            "HTTP/1.1 302 Found\r\nLocation: /a\u0001.zip?token=secret\r\nContent-Length: 0\r\n\r\n".toByteArray())
+                    }
+                } catch (_: SocketException) { /* The test closed the server. */ }
+            }
+            val reasons = mutableListOf<String>()
+            val failure = assertFailsWith<IOException> {
+                downloadFrameworkArchive(URI("http://127.0.0.1:${server.localPort}/vendor.zip"), archive, options()) { _, _, reason ->
+                    reasons += reason
+                }
+            }
+            for (said in reasons + failure.message.orEmpty()) assertFalse("secret" in said, said)
+            assertContains(failure.message.orEmpty(), "ProtocolException")
+        }
+    }
+
+    @Test fun `retries a connection dropped during the TLS handshake`() = withArchive { archive ->
+        // How much of the client's hello the server reads before it closes the connection, and whether that's a reset,
+        // which Java reports with a cause and a plain close without one.
+        for ((read, reset) in listOf(0 to false, 65536 to false, 10 to true)) {
+            val retries = mutableListOf<Int>()
+            ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { server ->
+                thread(isDaemon = true) {
+                    try {
+                        while (true) server.accept().use { socket ->
+                            if (read > 0) socket.getInputStream().read(ByteArray(read))
+                            if (reset) socket.setSoLinger(true, 0)
+                        }
+                    } catch (_: SocketException) { /* The test closed the server. */ }
+                }
+                val failure = assertFailsWith<IOException> {
+                    downloadFrameworkArchive(URI("https://127.0.0.1:${server.localPort}/vendor.zip"), archive, options()) { attempt, _, _ ->
+                        retries += attempt
+                    }
+                }
+                assertContains(failure.message.orEmpty(), "failed after 3 attempts")
+            }
+            assertEquals(listOf(2, 3), retries, "read: $read, reset: $reset")
+        }
+    }
+
+    @Test fun `does not retry a certificate it can't trust, and says so`() = withArchive { archive ->
+        val keys = archive.resolveSibling("keys.p12")
+        val keytool = ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "keytool").toString(),
+            "-genkeypair", "-alias", "test", "-keyalg", "RSA", "-dname", "CN=localhost", "-ext", "san=ip:127.0.0.1",
+            "-keystore", keys.toString(), "-storetype", "PKCS12", "-storepass", "password")
+            .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+        assertEquals(0, keytool.waitFor())
+        val store = KeyStore.getInstance("PKCS12").apply {
+            Files.newInputStream(keys).use { load(it, "password".toCharArray()) }
+        }
+        val managers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
+            .apply { init(store, "password".toCharArray()) }
+        val context = SSLContext.getInstance("TLS").apply { init(managers.keyManagers, null, null) }
+        val server = HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.httpsConfigurator = HttpsConfigurator(context)
+        server.start()
+        try {
+            var retries = 0
+            val failure = assertFailsWith<IOException> {
+                downloadFrameworkArchive(URI("https://127.0.0.1:${server.address.port}/vendor.zip"), archive, options()) { _, _, _ -> retries++ }
+            }
+            assertEquals(0, retries)
+            assertContains(failure.message.orEmpty(), "Could not request framework")
+            assertContains(failure.message.orEmpty(), "unable to find valid certification path")
+        } finally { server.stop(0) }
     }
 
     @Test fun `does not retry permanent HTTP errors`() = withArchive { archive ->

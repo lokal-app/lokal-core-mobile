@@ -49,6 +49,7 @@ set -euo pipefail
 
 repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
 . "$repo_dir/scripts/lokal-maven.sh"
+. "$repo_dir/scripts/versions.sh"
 
 MIN_GH_VERSION='2.87.0'
 PACKAGE='@lokal-dev/react-native-core'
@@ -185,7 +186,7 @@ case $status in
             wait_for_npm "$going" "$this_repository"
             exit 0
         fi
-        fail "Core $version is published at $MAVEN_REPOSITORY, but npm doesn't have $PACKAGE $version. If the npm job of publish-core.yml's run for $tag failed, fix the cause and re-run that job on GitHub. A version from before the package was published this way is published by hand, once."
+        fail "Core $version is published at $MAVEN_REPOSITORY, but npm doesn't have $PACKAGE $version. If the npm job of publish-core.yml's run for $tag failed, fix the cause and re-run that job on GitHub. If the job passed a moment ago, npm may not list the version yet: run this again in a minute. A version from before the package was published this way is published by hand, once."
         ;;
     *) fail "can't read $MAVEN_REPOSITORY (HTTP $status for $core_pom)" ;;
 esac
@@ -287,9 +288,15 @@ if [ -z "${pull_request:-}" ]; then
     # main at a placeholder has had its API broken since the line before: what's released from it is on the new
     # line. For a release that's starting: one whose pull request is open or merged was held to this when it started,
     # and main may have gone on to the next placeholder since.
-    on_main="$(sed -n 's/^coreSdkVersion=//p' kmp/gradle.properties)"
+    # As committed: a dry run leaves its version in the working tree.
+    on_main="$(git show HEAD:kmp/gradle.properties | sed -n 's/^coreSdkVersion=//p')"
     if [[ $on_main == *-dev ]] && [ "$(line_of "$version")" != "$(line_of "$on_main")" ]; then
         fail "main is at $on_main, so its API may have broken since the line before, and $version can't be released from it. Release a version of the $(line_of "$on_main").x line, for example: scripts/release-core.sh ${on_main%-dev}-rc.1"
+    fi
+
+    # The same rule scripts/check-version-change.sh holds the release's pull request to, before anything slow runs.
+    if [[ $on_main != *-dev ]] && [ "$version" != "$on_main" ] && ! later_version "$on_main" "$version"; then
+        fail "main is at $on_main, and $version doesn't come after it. Release a later version."
     fi
 
     step "Comparing Core's API with the last final release"
@@ -301,12 +308,12 @@ if [ -z "${pull_request:-}" ]; then
     "$repo_dir/react-native/lokal-core-expo-sdk/scripts/check-expo-sdks.sh" | { grep -E '^(Expo SDK [0-9]+: |Not a Mac|Core .* checking Android only)' || true; } || fail "the React Native package doesn't install or prebuild on an Expo SDK it supports; run react-native/lokal-core-expo-sdk/scripts/check-expo-sdks.sh to see why"
 
     step "Setting the version to $version"
-    "$repo_dir/scripts/set-version.sh" "$version"
+    "$repo_dir/scripts/set-version.sh" "$version" || fail "couldn't set the version everywhere; see above. Fix the cause, discard what was set (git checkout -- .), then run this again."
     # A final release takes what the changelog has under "Unreleased" as its own: its heading goes in below that
     # one, which stays for what comes next. A pre-release leaves the changelog as it is. No date, so that a run
     # on another day writes the same commit.
     if [[ $version != *-* ]] && ! grep -qxF "## $version" CHANGELOG.md; then
-        grep -qxF '## Unreleased' CHANGELOG.md || fail "CHANGELOG.md has no \"## Unreleased\" heading for $version to go under. Put it back through a pull request first."
+        grep -qxF '## Unreleased' CHANGELOG.md || fail "CHANGELOG.md has no \"## Unreleased\" heading for $version to go under. Discard the version this run set (git checkout -- .), and put the heading back through a pull request first."
         awk -v heading="## $version" '{ print } $0 == "## Unreleased" && !done { print ""; print heading; done = 1 }' CHANGELOG.md > CHANGELOG.md.new
         mv CHANGELOG.md.new CHANGELOG.md
     fi
@@ -324,19 +331,19 @@ if [ -z "${pull_request:-}" ]; then
     fi
 
     step "Opening the release's pull request"
-    [ -n "$(git status --porcelain)" ] || fail "main already has version $version, with no release of it, so there's nothing for a release to set. A version is set by releasing it: scripts/check-version-change.sh keeps a pull request from setting one. Release another version, or put main's back through a pull request first."
+    [ -n "$(git status --porcelain)" ] || fail "main already has version $version, with no release of it, so there's nothing for a release to set. A version is set by releasing it: scripts/check-version-change.sh keeps a pull request from setting one. Release the next version."
     # A branch of this name, here or on GitHub, is this script's to use only at the commit an earlier run wrote down.
     made="$(made_commit)"
     here="$(git rev-parse -q --verify "refs/heads/$release_branch" || true)"
     there="$(git ls-remote origin "refs/heads/$release_branch" | cut -f1)"
-    [ -z "$here" ] || [ "$here" = "$made" ] || fail "the branch $release_branch here isn't one this script made. Rename or delete it, then run this again."
-    [ -z "$there" ] || [ "$there" = "$made" ] || fail "GitHub has a branch $release_branch that this script didn't make. Look at it there and delete it, then run this again."
+    [ -z "$here" ] || [ "$here" = "$made" ] || fail "the branch $release_branch here isn't one this script made. Rename or delete it, discard the version this run set (git checkout -- .), then run this again."
+    [ -z "$there" ] || [ "$there" = "$made" ] || fail "GitHub has a branch $release_branch that this script didn't make. Look at it there and delete it, discard the version this run set (git checkout -- .), then run this again."
     if [ -n "$there" ] && [ "$(git rev-parse "$made^")" = "$(git rev-parse HEAD)" ] && git diff --quiet "$made"; then
         # An earlier run stopped between pushing the release's commit and opening its pull request, and main is as
         # it was: that commit is this release, to the letter. It's used as it is.
         git checkout --quiet -- .
     else
-        [ -z "$there" ] || fail "GitHub has $release_branch from an earlier run, made before main changed. Delete it there (git push origin --delete $release_branch), then run this again."
+        [ -z "$there" ] || fail "GitHub has $release_branch from an earlier run, made before main changed. Delete it there (git push origin --delete $release_branch), discard the version this run set (git checkout -- .), then run this again."
         # Back on main before anything goes to GitHub: if a step after this fails, this can be run again as it is.
         git checkout --quiet -B "$release_branch"
         git add -A

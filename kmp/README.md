@@ -573,10 +573,10 @@ The download accepts HTTP(S) and local `file:` URLs. These optional task propert
 | `connectTimeoutMillis` | `30_000` (30 seconds) | Maximum wait to connect |
 | `readTimeoutMillis` | `120_000` (2 minutes) | Maximum wait for a response or the next body data |
 | `downloadTimeoutMillis` | `900_000` (15 minutes) | Total download budget, including all attempts and backoff |
-| `maxDownloadAttempts` | `3` | Maximum attempts, including the first request (1–10) |
-| `retryDelayMillis` | `1_000` | Initial retry delay, doubled after each failure |
+| `maxDownloadAttempts` | `5` | Maximum attempts, including the first request (1–10) |
+| `retryDelayMillis` | `2_000` (2 seconds) | Initial retry delay, doubled after each failure: 30 seconds in all by default |
 
-Timeouts must be positive; retry delay may be zero. Transient network failures and HTTP 408, 429, 500, 502, 503 and 504 are retried within the total budget. HTTP `Retry-After` headers can increase the wait, but cannot extend that budget. Permanent HTTP errors, TLS validation failures, checksum mismatches and disk write failures stop immediately. Each attempt replaces any partial download. The task logs fetch and retry progress without printing the download URL.
+Timeouts must be positive; retry delay may be zero. Transient network failures, a connection dropped during the TLS handshake included, and HTTP 408, 429, 500, 502, 503 and 504 are retried within the total budget. HTTP `Retry-After` headers can increase the wait, but cannot extend that budget. Permanent HTTP errors, TLS validation failures, checksum mismatches and disk write failures stop immediately. Each attempt replaces any partial download. The task logs fetch and retry progress, with the cause of each failed attempt, without printing the download URL. The error it ends with names the last cause.
 
 ```kotlin
 tasks.register<FetchXcFramework>("fetchVendorFramework") {

@@ -86,7 +86,27 @@ jobs:
             push) report scripts/check-version-change.sh "$PUSH_BEFORE" --each-commit ;;
             *) report scripts/check-version-change.sh "$(git merge-base origin/main HEAD)" ;;
           esac
-          report scripts/check-api-since-release.sh "$(sed -n 's/^coreSdkVersion=//p' kmp/gradle.properties)" --merging
+          version="$(sed -n 's/^coreSdkVersion=//p' kmp/gradle.properties)"
+          report scripts/check-api-since-release.sh "$version" --merging
+
+          # A release is tagged a moment after its pull request merges. Until then the line above compares with the
+          # release before it, and a change could take away what the new one added. So the last final version before
+          # this commit, on main or ahead of it in the queue, is compared with too when it has no tag. The tag is
+          # made in this checkout only, on the commit that set the version: not one that only moved the line.
+          set_version="$(git log --format=%H -G'^coreSdkVersion=' HEAD -- kmp/gradle.properties)"
+          version_at() { { git show "$1:kmp/gradle.properties" 2> /dev/null || true; } | sed -n 's/^coreSdkVersion=//p'; }
+          for commit in $set_version; do
+            [ "$commit" != "$(git rev-parse HEAD)" ] || continue
+            final="$(version_at "$commit")"
+            [ "$final" != "$(version_at "$commit^")" ] || continue
+            case "$final" in '' | *-*) continue ;; esac
+            if ! git rev-parse -q --verify "refs/tags/core-v$final^{commit}" > /dev/null; then
+              echo "Core $final has merged or is ahead in the queue, and isn't tagged yet. Comparing with it too."
+              git tag "core-v$final" "$commit"
+              report scripts/check-api-since-release.sh "$version" --merging
+            fi
+            break
+          done
 
       - name: Set up Java 21
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0

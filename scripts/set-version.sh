@@ -28,3 +28,16 @@ edit(packageFile, (pkg) => { pkg.version = version; });
 edit(appFile, (app) => { app.dependencies[name] = version; });
 EOF
 (cd "$rn_dir" && npm install --no-audit --no-fund > /dev/null)
+# npm can be set not to write the lock file, and then leaves it on the old version without a word.
+node - "$rn_dir/package-lock.json" "$version" "$PACKAGE" <<'EOF'
+const [lockFile, version, name] = process.argv.slice(2);
+const packages = require(lockFile).packages || {};
+const kept = [
+  (packages['lokal-core-expo-sdk'] || {}).version,
+  ((packages['expo-consumer'] || {}).dependencies || {})[name],
+];
+if (!kept.every((value) => value === version)) {
+  console.error(`set-version: npm install left react-native/package-lock.json without ${version}. Is npm set not to write the lock file (package-lock=false)?`);
+  process.exit(1);
+}
+EOF
