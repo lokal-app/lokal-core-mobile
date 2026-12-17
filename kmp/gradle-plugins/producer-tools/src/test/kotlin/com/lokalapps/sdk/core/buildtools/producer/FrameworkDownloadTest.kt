@@ -88,15 +88,39 @@ class FrameworkDownloadTest {
         }
     }
 
+    // The response is written by hand: Java's server wouldn't send a header with a control character in it.
+    @Test fun `doesn't repeat a header Java can't read, which may hold a token`() = withArchive { archive ->
+        ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { server ->
+            thread(isDaemon = true) {
+                try {
+                    while (true) server.accept().use { socket ->
+                        socket.getInputStream().read(ByteArray(65536))
+                        socket.getOutputStream().write(
+                            "HTTP/1.1 302 Found\r\nLocation: /a\u0001.zip?token=secret\r\nContent-Length: 0\r\n\r\n".toByteArray())
+                    }
+                } catch (_: SocketException) { /* The test closed the server. */ }
+            }
+            val reasons = mutableListOf<String>()
+            val failure = assertFailsWith<IOException> {
+                downloadFrameworkArchive(URI("http://127.0.0.1:${server.localPort}/vendor.zip"), archive, options()) { _, _, reason ->
+                    reasons += reason
+                }
+            }
+            for (said in reasons + failure.message.orEmpty()) assertFalse("secret" in said, said)
+            assertContains(failure.message.orEmpty(), "ProtocolException")
+        }
+    }
+
     @Test fun `retries a connection dropped during the TLS handshake`() = withArchive { archive ->
-        for (reset in listOf(false, true)) {
+        // How much of the client's hello the server reads before it closes the connection, and whether that's a reset,
+        // which Java reports with a cause and a plain close without one.
+        for ((read, reset) in listOf(0 to false, 65536 to false, 10 to true)) {
             val retries = mutableListOf<Int>()
             ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { server ->
                 thread(isDaemon = true) {
                     try {
                         while (true) server.accept().use { socket ->
-                            // All of the client's hello for a plain close, which would be a reset with some left unread.
-                            socket.getInputStream().read(ByteArray(if (reset) 10 else 65536))
+                            if (read > 0) socket.getInputStream().read(ByteArray(read))
                             if (reset) socket.setSoLinger(true, 0)
                         }
                     } catch (_: SocketException) { /* The test closed the server. */ }
@@ -107,9 +131,8 @@ class FrameworkDownloadTest {
                     }
                 }
                 assertContains(failure.message.orEmpty(), "failed after 3 attempts")
-                assertContains(failure.message.orEmpty(), "SSLHandshakeException")
             }
-            assertEquals(listOf(2, 3), retries, "reset: $reset")
+            assertEquals(listOf(2, 3), retries, "read: $read, reset: $reset")
         }
     }
 

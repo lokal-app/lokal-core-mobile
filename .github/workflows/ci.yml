@@ -92,11 +92,13 @@ jobs:
           # A release is tagged a moment after its pull request merges. Until then the line above compares with the
           # release before it, and a change could take away what the new one added. So the last final version before
           # this commit, on main or ahead of it in the queue, is compared with too when it has no tag. The tag is
-          # made in this checkout only, on the commit that set the version.
+          # made in this checkout only, on the commit that set the version: not one that only moved the line.
           set_version="$(git log --format=%H -G'^coreSdkVersion=' HEAD -- kmp/gradle.properties)"
+          version_at() { { git show "$1:kmp/gradle.properties" 2> /dev/null || true; } | sed -n 's/^coreSdkVersion=//p'; }
           for commit in $set_version; do
             [ "$commit" != "$(git rev-parse HEAD)" ] || continue
-            final="$(git show "$commit:kmp/gradle.properties" | sed -n 's/^coreSdkVersion=//p')"
+            final="$(version_at "$commit")"
+            [ "$final" != "$(version_at "$commit^")" ] || continue
             case "$final" in '' | *-*) continue ;; esac
             if ! git rev-parse -q --verify "refs/tags/core-v$final^{commit}" > /dev/null; then
               echo "Core $final has merged or is ahead in the queue, and isn't tagged yet. Comparing with it too."

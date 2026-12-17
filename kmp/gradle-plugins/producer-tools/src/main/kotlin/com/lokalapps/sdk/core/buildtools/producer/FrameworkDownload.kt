@@ -151,18 +151,19 @@ private fun downloadAttempt(
 
 // Java reports a connection that ends during the TLS handshake as an SSLException, as it does a certificate it refuses.
 // The first may work a moment later. It has the network's failure as its cause, or, when the server just closed the
-// connection, only this message.
+// connection, only one of these messages.
 private fun isDroppedConnection(failure: SSLException): Boolean =
-    failure.message == "Remote host terminated the handshake" ||
+    failure.message == "Remote host terminated the handshake" || failure.message == "Remote host closed the channel" ||
         generateSequence<Throwable>(failure) { it.cause }.any { it is SocketException || it is EOFException }
 
 // The failure's message with its causes'. Gradle prints only the message of what a task throws, and not its causes.
 // With each cause's type: a refused connection and an unknown host are both a ConnectException with no message.
-// A URL isn't repeated, since a download's, or the one it's redirected to, may hold a token: Java puts it in the
-// message of an exception about the URL itself (not an IOException), and in those that quote that one.
+// A cause's own message is given only where it's about the connection. Others may quote what the server sent, such as a
+// redirect's URL, which can hold a token.
 private fun describe(failure: IOException): String =
     failure.message + generateSequence(failure.cause) { it.cause }.joinToString("") { cause ->
-        val message = cause.message?.takeIf { cause is IOException && "://" !in it && it != cause.cause?.toString() }
+        val aboutConnection = cause is SocketException || cause is SSLException || cause is HttpTimeoutException || cause is EOFException
+        val message = cause.message?.takeIf { aboutConnection }
         ", caused by " + cause.javaClass.simpleName + message?.let { " ($it)" }.orEmpty()
     }
 
