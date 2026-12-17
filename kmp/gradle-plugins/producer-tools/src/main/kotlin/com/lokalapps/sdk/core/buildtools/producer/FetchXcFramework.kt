@@ -45,8 +45,9 @@ abstract class FetchXcFramework : DefaultTask() {
         connectTimeoutMillis.convention(30_000)
         readTimeoutMillis.convention(120_000)
         downloadTimeoutMillis.convention(900_000)
-        maxDownloadAttempts.convention(3)
-        retryDelayMillis.convention(1_000)
+        // Waits of 2, 4, 8 and 16 seconds: 30 in all, so a server or network that's away for a moment doesn't fail a build.
+        maxDownloadAttempts.convention(5)
+        retryDelayMillis.convention(2_000)
     }
 
     @TaskAction fun fetch() {
@@ -56,9 +57,9 @@ abstract class FetchXcFramework : DefaultTask() {
         val options = FrameworkDownloadOptions(connectTimeoutMillis.get(), readTimeoutMillis.get(),
             downloadTimeoutMillis.get(), maxDownloadAttempts.get(), retryDelayMillis.get())
         logger.lifecycle("Fetching {} {}", frameworkName.get(), vendorVersion.get())
-        downloadFrameworkArchive(URI(downloadUrl.get()), archive.toPath(), options) { attempt, delay ->
-            logger.lifecycle("Retrying {} {} (attempt {}/{}, waiting {} ms)",
-                frameworkName.get(), vendorVersion.get(), attempt, options.maxAttempts, delay)
+        downloadFrameworkArchive(URI(downloadUrl.get()), archive.toPath(), options) { attempt, delay, reason ->
+            logger.lifecycle("Retrying {} {} (attempt {}/{}, waiting {} ms): {}",
+                frameworkName.get(), vendorVersion.get(), attempt, options.maxAttempts, delay, reason)
         }
         val digest = MessageDigest.getInstance("SHA-256")
         archive.inputStream().use { input ->

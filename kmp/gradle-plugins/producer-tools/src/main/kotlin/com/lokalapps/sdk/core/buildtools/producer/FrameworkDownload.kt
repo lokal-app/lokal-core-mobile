@@ -1,8 +1,10 @@
 package com.lokalapps.sdk.core.buildtools.producer
 
+import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
 import java.io.InterruptedIOException
+import java.net.SocketException
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -40,7 +42,7 @@ internal fun downloadFrameworkArchive(
     uri: URI,
     archive: Path,
     options: FrameworkDownloadOptions,
-    onRetry: (attempt: Int, delayMillis: Long) -> Unit = { _, _ -> },
+    onRetry: (attempt: Int, delayMillis: Long, reason: String) -> Unit = { _, _, _ -> },
 ) {
     val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(options.downloadTimeoutMillis.toLong())
     if (uri.scheme.equals("file", ignoreCase = true)) {
@@ -75,14 +77,15 @@ internal fun downloadFrameworkArchive(
                 return
             } catch (failure: RetryableDownloadException) {
                 if (attempt == options.maxAttempts) {
-                    throw IOException("Framework download failed after $attempt attempts", failure)
+                    throw IOException("Framework download failed after $attempt attempts: ${describe(failure)}", failure)
                 }
                 val backoff = options.retryDelayMillis.toLong() * (1L shl (attempt - 1))
                 val delay = maxOf(backoff, failure.retryAfterMillis)
                 if (TimeUnit.MILLISECONDS.toNanos(delay) >= remainingTime(deadline)) {
-                    throw DownloadDeadlineException("Download deadline does not allow another retry", failure)
+                    throw DownloadDeadlineException(
+                        "Download deadline does not allow another retry: ${describe(failure)}", failure)
                 }
-                onRetry(attempt + 1, delay)
+                onRetry(attempt + 1, delay, describe(failure))
                 Thread.sleep(delay)
             }
         }
@@ -116,10 +119,10 @@ private fun downloadAttempt(
         if (cause is HttpTimeoutException && System.nanoTime() >= deadline) {
             throw DownloadDeadlineException("Framework download exceeded its total deadline", cause)
         }
-        if (cause is IOException && cause !is SSLException) {
+        if (cause is IOException && (cause !is SSLException || isDroppedConnection(cause))) {
             throw RetryableDownloadException("Network failure while requesting framework", cause)
         }
-        throw IOException("Could not request framework", cause)
+        throw IOException(describe(IOException("Could not request framework", cause)), cause)
     } catch (interrupted: InterruptedException) {
         future.cancel(true)
         throw interrupted
@@ -145,6 +148,23 @@ private fun downloadAttempt(
     }
     remainingTime(deadline)
 }
+
+// Java reports a connection that ends during the TLS handshake as an SSLException, as it does a certificate it refuses.
+// The first may work a moment later. It has the network's failure as its cause, or, when the server just closed the
+// connection, only this message.
+private fun isDroppedConnection(failure: SSLException): Boolean =
+    failure.message == "Remote host terminated the handshake" ||
+        generateSequence<Throwable>(failure) { it.cause }.any { it is SocketException || it is EOFException }
+
+// The failure's message with its causes'. Gradle prints only the message of what a task throws, and not its causes.
+// With each cause's type: a refused connection and an unknown host are both a ConnectException with no message.
+// A URL isn't repeated, since a download's, or the one it's redirected to, may hold a token: Java puts it in the
+// message of an exception about the URL itself (not an IOException), and in those that quote that one.
+private fun describe(failure: IOException): String =
+    failure.message + generateSequence(failure.cause) { it.cause }.joinToString("") { cause ->
+        val message = cause.message?.takeIf { cause is IOException && "://" !in it && it != cause.cause?.toString() }
+        ", caused by " + cause.javaClass.simpleName + message?.let { " ($it)" }.orEmpty()
+    }
 
 // The read runs on the reader's thread, and this thread waits for it. A read on this thread couldn't be relied on to
 // stop for an interrupt: Java 17's HTTP response stream swallows one that comes while it waits for data.
