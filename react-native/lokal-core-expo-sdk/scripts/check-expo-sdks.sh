@@ -24,7 +24,8 @@ package="$(cd "$(dirname "$0")/.." && pwd)"
 consumer="$package/../expo-consumer"
 . "$package/../../scripts/lokal-maven.sh"
 
-major() { node -p "(/\\d+/.exec(require('$1').$2) || [])[0] || ''"; }
+# The file's path goes to Node as an argument: in the script's text, a quote in a folder's name would end the string.
+major() { node -p "(/\\d+/.exec(require(process.argv[1]).$2) || [])[0] || ''" "$1"; }
 
 usage() { echo "usage: scripts/check-expo-sdks.sh [--lowest | --newest | <sdk>...]" >&2; exit 2; }
 
@@ -49,7 +50,7 @@ else
 fi
 
 platform=all
-core="$(node -p "require('$package/package.json').version")"
+core="$(node -p "require(process.argv[1]).version" "$package/package.json")"
 if [ "$(uname)" != Darwin ]; then
   platform=android
   echo "Not a Mac: checking Android only."
