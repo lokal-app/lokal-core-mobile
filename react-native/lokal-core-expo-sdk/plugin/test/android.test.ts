@@ -133,6 +133,13 @@ test("Core's Android host plugin is on the root buildscript classpath, in a bloc
   assert.ok(off.includes(`  repositories {\n    ${LOKAL_MAVEN}\n    mavenCentral()\n  }\n  dependencies {\n${CLASSPATH}`), off);
 });
 
+test("a root buildscript block whose brace is on the next line still gets Core's block ahead of it", () => {
+  const on = configureBuildscriptClasspath('// Top-level build file\nbuildscript\n{\n  repositories {\n    google()\n  }\n}\n', false, NO_FOLDERS);
+  assert.match(on, /^\/\/ Top-level build file\n\/\/ @generated begin lokal-kmp-buildscript/);
+  assert.match(on, /\/\/ @generated end lokal-kmp-buildscript\nbuildscript\n\{\n/);
+  assert.equal(configureBuildscriptClasspath(on, false, NO_FOLDERS), on);
+});
+
 test('a root build file with no buildscript block gets one at the top', () => {
   const on = configureBuildscriptClasspath('plugins {\n  id("com.android.application") apply false\n}\n', false, NO_FOLDERS);
   assert.match(on, /^\/\/ @generated begin lokal-kmp-buildscript[^\n]*\nbuildscript \{\n {2}repositories \{\n[^\n]*maven\.getlokalapp\.com[^\n]*\n {4}mavenCentral\(\)\n {2}\}/);

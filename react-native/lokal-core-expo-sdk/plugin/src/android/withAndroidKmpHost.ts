@@ -224,7 +224,8 @@ export function configureBuildscriptClasspath(contents: string, useMavenLocal: b
   }).contents;
 }
 
-const BUILDSCRIPT = /^buildscript\s*\{/m;
+// The line that starts the block, whether its `{` is on it or on the next one: the anchor is looked for a line at a time.
+const BUILDSCRIPT = /^buildscript\b/m;
 
 /**
  * Core's Android host plugin on the app module. It finds every SDK's Android hook on the settings classpath and runs
