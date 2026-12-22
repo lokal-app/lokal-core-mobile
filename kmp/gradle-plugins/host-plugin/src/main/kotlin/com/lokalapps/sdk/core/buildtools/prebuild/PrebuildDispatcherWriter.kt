@@ -56,12 +56,17 @@ private val PREBUILD_DISPATCHER = """
     # <your app target>" enabled so build settings (${'$'}BUILD_DIR, ${'$'}SRCROOT, …) are in
     # scope. Supplied build steps are written to prebuild.d/; this runs them all,
     # in order, and fails the build if any step fails.
+    #
+    # A step gets no input. When xcodebuild runs in a terminal, as fastlane and EAS run
+    # it, this script's input is that terminal, but the script isn't the terminal's
+    # foreground job. A step that touches its input, as Gradle's client does when it
+    # ends, is then stopped by the system for good, and the build never finishes.
     set -eu
     steps_dir="${'$'}(CDPATH= cd -- "${'$'}(dirname -- "${'$'}0")" && pwd)/prebuild.d"
     [ -d "${'$'}steps_dir" ] || exit 0
     for step in "${'$'}steps_dir"/*.sh; do
       [ -e "${'$'}step" ] || continue
       echo "Lokal Core SDK: prebuild step ${'$'}(basename -- "${'$'}step")"
-      sh "${'$'}step"
+      sh "${'$'}step" < /dev/null
     done
 """.trimIndent() + "\n"
