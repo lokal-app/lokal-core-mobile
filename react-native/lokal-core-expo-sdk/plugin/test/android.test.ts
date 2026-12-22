@@ -5,6 +5,7 @@ import { AndroidConfig } from 'expo/config-plugins';
 
 import {
   configureAppBuildGradle,
+  configureBuildscriptClasspath,
   configureGradleProperties,
   configurePluginRepositories,
   configureProjectRepositories,
@@ -102,11 +103,71 @@ test("settings-managed repositories are forwarded to every project, before React
   assert.equal(configureRepositoryForwarding(once), once);
 });
 
-test("Core's Android host plugin goes on the app module, once, ahead of the Android plugin", () => {
+const CLASSPATH = `    classpath("com.lokalapps.sdk.core.host-android:com.lokalapps.sdk.core.host-android.gradle.plugin:${CORE_SDK_VERSION}")`;
+
+test("Core's Android host plugin is on the root buildscript classpath, in a block of its own ahead of the template's", () => {
+  const root = ['// Top-level build file', '', 'buildscript {', '  repositories {', '    google()', '  }', '}', ''].join('\n');
+  const on = configureBuildscriptClasspath(root, true, FOLDERS);
+  const lines = on.split('\n');
+  const begin = lines.findIndex((line) => line.startsWith('// @generated begin lokal-kmp-buildscript'));
+  assert.deepEqual(lines.slice(begin + 1, begin + 14), [
+    'buildscript {',
+    '  repositories {',
+    "    maven { url = new File('/apps/demo/node_modules/@lokal/core/maven').toURI() }",
+    "    maven { url = new File('/apps/O\\'Brien/node_modules/@lokal/payment/maven').toURI() }",
+    `    ${MAVEN_LOCAL}`,
+    `    ${LOKAL_MAVEN}`,
+    // For the plugin's own dependencies, whatever the root file's own block lists.
+    '    mavenCentral()',
+    '  }',
+    '  dependencies {',
+    CLASSPATH,
+    '  }',
+    '}',
+    '// @generated end lokal-kmp-buildscript',
+  ]);
+  assert.deepEqual(lines.slice(begin + 14, begin + 16), ['buildscript {', '  repositories {']);
+  assert.equal(configureBuildscriptClasspath(on, true, FOLDERS), on);
+  const off = configureBuildscriptClasspath(on, false, NO_FOLDERS);
+  assert.doesNotMatch(off, /mavenLocal|@lokal\/payment/);
+  assert.ok(off.includes(`  repositories {\n    ${LOKAL_MAVEN}\n    mavenCentral()\n  }\n  dependencies {\n${CLASSPATH}`), off);
+});
+
+test('a root build file with no buildscript block gets one at the top', () => {
+  const on = configureBuildscriptClasspath('plugins {\n  id("com.android.application") apply false\n}\n', false, NO_FOLDERS);
+  assert.match(on, /^\/\/ @generated begin lokal-kmp-buildscript[^\n]*\nbuildscript \{\n {2}repositories \{\n[^\n]*maven\.getlokalapp\.com[^\n]*\n {4}mavenCentral\(\)\n {2}\}/);
+  assert.match(on, /\/\/ @generated end lokal-kmp-buildscript\nplugins \{/);
+  assert.equal(configureBuildscriptClasspath(on, false, NO_FOLDERS), on);
+});
+
+test("Core's Android host plugin is applied to the app module by an apply line, once, ahead of the Android plugin", () => {
   const app = 'apply plugin: "com.android.application"\napply plugin: "com.facebook.react"\n';
   const on = configureAppBuildGradle(app);
-  assert.match(on, new RegExp(`^\\/\\/ @generated begin lokal-kmp-android-host[^\\n]*\\nplugins \\{\\n {2}id "com\\.lokalapps\\.sdk\\.core\\.host-android" version "${CORE_SDK_VERSION}"\\n\\}\\n\\/\\/ @generated end lokal-kmp-android-host\\napply plugin: "com\\.android\\.application"`));
+  assert.match(on, /^\/\/ @generated begin lokal-kmp-android-host[^\n]*\napply plugin: "com\.lokalapps\.sdk\.core\.host-android"\n\/\/ @generated end lokal-kmp-android-host\napply plugin: "com\.android\.application"/);
   assert.equal(configureAppBuildGradle(on), on);
+});
+
+test("no plugins block is written to the app module, where one below another config plugin's statement stops Gradle", () => {
+  // What expo-datadog leaves at the top of the file.
+  const app = ['plugins {', '  id "com.datadoghq.dd-sdk-android-gradle-plugin" version "1.0.0"', '}', 'datadog {', '}', 'apply plugin: "com.android.application"', ''].join('\n');
+  const on = configureAppBuildGradle(app);
+  assert.equal(on.match(/^plugins\s*\{/gm)?.length, 1);
+  assert.match(on, /datadog \{\n\}\n\/\/ @generated begin lokal-kmp-android-host/);
+});
+
+test('the plugins block an earlier version wrote is replaced on the next prebuild', () => {
+  const old = [
+    '// @generated begin lokal-kmp-android-host - expo prebuild (DO NOT MODIFY) sync-bfe31c0be0f40c9ef75f1e0c07397476b9d73ac8',
+    'plugins {',
+    '  id "com.lokalapps.sdk.core.host-android" version "1.0.0-rc.7"',
+    '}',
+    '// @generated end lokal-kmp-android-host',
+    'apply plugin: "com.android.application"',
+    '',
+  ].join('\n');
+  const on = configureAppBuildGradle(old);
+  assert.doesNotMatch(on, /plugins \{/);
+  assert.match(on, /apply plugin: "com\.lokalapps\.sdk\.core\.host-android"\n\/\/ @generated end lokal-kmp-android-host\napply plugin: "com\.android\.application"/);
 });
 
 test("Gradle properties carry the Core version, Maven Local, the Maven folders and the SDKs' properties", () => {
