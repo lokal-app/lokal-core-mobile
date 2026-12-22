@@ -111,6 +111,13 @@ kotlin {
 if (isIosBuild) {
     apply(plugin = "co.touchlab.skie")
 
+    // SKIE collects usage analytics and uploads them from every build unless told not to. An app's build sends nothing
+    // on Core's account. SKIE's classes are on the classpath for the iOS build only, and this file compiles for Android
+    // too, so its extension is reached by name.
+    val skieAnalytics = extensions.getByName("skie").withGroovyBuilder { getProperty("analytics") }!!
+    @Suppress("UNCHECKED_CAST")
+    (skieAnalytics.withGroovyBuilder { getProperty("enabled") } as Property<Boolean>).set(false)
+
     val frameworkName = "LokalSdkKmp"
     val consumerRoot = file(requiredProperty("lokalConsumerRoot"))
     val iosProjectName = requiredProperty("lokalIosProjectName")
@@ -131,6 +138,8 @@ if (isIosBuild) {
             target.binaries.framework {
                 baseName = frameworkName
                 isStatic = true
+                // Kotlin can't work one out from the exported packages, and warns on every build.
+                binaryOption("bundleId", "com.lokalapps.sdk.$frameworkName")
                 xcFramework.add(this)
             }
         }
