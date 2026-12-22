@@ -4,6 +4,7 @@ import com.lokalapps.sdk.core.buildtools.HostContribution
 import com.lokalapps.sdk.core.buildtools.InfoPlistEntries
 import com.lokalapps.sdk.core.buildtools.ModuleContribution
 import com.lokalapps.sdk.core.buildtools.SourceTarget
+import com.lokalapps.sdk.core.buildtools.VendorPackage
 import com.lokalapps.sdk.core.buildtools.spm.writePackageSwift
 import com.lokalapps.sdk.core.buildtools.xcode.mergeInfoPlist
 
@@ -31,6 +32,42 @@ class HostContributionCollectorTest {
         writePackageSwift(project, "Host", "HostSdkUmbrella", "16.0", emptyList(), emptyList())
         assertFalse(File(sources, "Bridge").exists())
         assertTrue(File(sources, "HostSdkUmbrella/Umbrella.swift").isFile)
+    }
+
+    private val vendor = VendorPackage("https://example.com/vendor.git", "1.0.0", "vendor", "VendorProduct")
+
+    @Test fun `a source target lists the vendor products it names and no others`() = withProject { project ->
+        val input = File(project.projectDir, "input").apply { mkdirs() }
+        File(input, "Bridge.swift").writeText("import VendorProduct")
+        val other = vendor.copy(url = "https://example.com/other.git", packageName = "other", productName = "OtherProduct")
+        writePackageSwift(
+            project, "Host", "HostSdkUmbrella", "16.0", listOf(vendor, other),
+            listOf(SourceTarget("Bridge", input.path, packages = listOf("vendor")), SourceTarget("Plain", input.path)),
+        )
+        val written = File(project.layout.buildDirectory.get().asFile, "lokal/LokalSdkUmbrella/Package.swift").readText()
+        val bridge = written.substringAfter("name: \"Bridge\",").substringBefore("path: \"Sources/Bridge\"")
+        assertTrue(".product(name: \"VendorProduct\", package: \"vendor\")" in bridge, written)
+        assertFalse("OtherProduct" in bridge, written)
+        // A target that names no package is written as before.
+        assertEquals("", written.substringAfter("name: \"Plain\",").substringBefore("path: \"Sources/Plain\"").trim())
+    }
+
+    @Test fun `a source target naming a package nobody contributes fails by name`() = withProject { project ->
+        val input = File(project.projectDir, "input").apply { mkdirs() }
+        File(input, "Bridge.swift").writeText("import VendorProduct")
+        val failure = assertFailsWith<IllegalArgumentException> {
+            writePackageSwift(project, "Host", "HostSdkUmbrella", "16.0", emptyList(), listOf(SourceTarget("Bridge", input.path, packages = listOf("vendor"))))
+        }
+        assertTrue("'Bridge'" in failure.message.orEmpty() && "'vendor'" in failure.message.orEmpty(), failure.message)
+    }
+
+    @Test fun `one source target can't be contributed with different vendor packages`() = withProject { project ->
+        val input = File(project.projectDir, "input").apply { mkdirs() }
+        File(input, "Bridge.swift").writeText("import VendorProduct")
+        assertFailsWith<IllegalArgumentException> {
+            writePackageSwift(project, "Host", "HostSdkUmbrella", "16.0", listOf(vendor),
+                listOf(SourceTarget("Bridge", input.path, packages = listOf("vendor")), SourceTarget("Bridge", input.path)))
+        }
     }
 
     @Test fun `plist query schemes preserve host values and repeated sync is unchanged`() = withProject { project ->

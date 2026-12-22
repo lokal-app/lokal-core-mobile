@@ -6,6 +6,7 @@ import com.lokalapps.sdk.core.buildtools.prebuild.writePrebuildDispatcher
 import com.lokalapps.sdk.core.buildtools.spm.GENERATED_PACKAGE_NAME
 import com.lokalapps.sdk.core.buildtools.spm.configureXCFrameworkStaging
 import com.lokalapps.sdk.core.buildtools.spm.kotlinXCFrameworkPrebuildStep
+import com.lokalapps.sdk.core.buildtools.spm.restoreGeneratedPackageAfterClean
 import com.lokalapps.sdk.core.buildtools.spm.writePackageSwift
 import com.lokalapps.sdk.core.buildtools.record.CLEAN_TASK_NAME
 import com.lokalapps.sdk.core.buildtools.record.CleanIosHost
@@ -42,6 +43,8 @@ internal class IosHostIntegration(
         writePackageSwift(project, frameworkName, product, iosVersion, requirements.packages, requirements.sources)
         val steps = listOf(kotlinXCFrameworkPrebuildStep(project)) + composeResourcesPrebuildSteps(project) + requirements.steps
         val dispatcher = writePrebuildDispatcher(project, steps)
+        // The package is complete now. A `clean` in the same command would delete it, so `clean` writes it back.
+        restoreGeneratedPackageAfterClean(project)
         // The app's own files (Info.plist, Xcode project, schemes) are changed here and nowhere else, so that
         // everything added to them is written down and can be taken out again.
         syncIosHostFiles(project, configuration, product, requirements, dispatcher)
