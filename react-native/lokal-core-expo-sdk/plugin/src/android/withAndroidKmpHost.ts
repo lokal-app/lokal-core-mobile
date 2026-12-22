@@ -50,7 +50,9 @@ export const withAndroidKmpHost: ConfigPlugin<{ useMavenLocal: boolean; permissi
   });
   config = withProjectBuildGradle(config, (config) => {
     assertGroovy(config.modResults, 'android/build.gradle');
-    config.modResults.contents = configureProjectRepositories(config.modResults.contents, useMavenLocal, mavenRepositories(config.modRequest.projectRoot, readSdks(config)));
+    const folders = mavenRepositories(config.modRequest.projectRoot, readSdks(config));
+    const contents = configureProjectRepositories(config.modResults.contents, useMavenLocal, folders);
+    config.modResults.contents = configureBuildscriptClasspath(contents, useMavenLocal, folders);
     return config;
   });
   config = withAppBuildGradle(config, (config) => {
@@ -188,16 +190,56 @@ export function configureProjectRepositories(contents: string, useMavenLocal: bo
 }
 
 /**
+ * Core's Android host plugin on the root project's buildscript classpath, at the Core version, with the repositories
+ * it comes from: where the app module's `apply plugin` line finds it. It's a `buildscript { }` block of its own, ahead
+ * of the template's, so it doesn't depend on what that block holds; Gradle reads every such block as one. Maven
+ * Central is for the plugin's own dependencies: the template's block has it too, and a root file's own block may not.
+ */
+export function configureBuildscriptClasspath(contents: string, useMavenLocal: boolean, folders: string[]): string {
+  const withoutOld = removeContents({ src: contents, tag: 'lokal-kmp-buildscript' }).contents;
+  const hasBuildscript = BUILDSCRIPT.test(withoutOld);
+  const repositories = [
+    ...folders.map(mavenFolder),
+    ...(useMavenLocal ? [MAVEN_LOCAL] : []),
+    LOKAL_MAVEN,
+    'mavenCentral()',
+  ];
+  return mergeContents({
+    tag: 'lokal-kmp-buildscript',
+    src: withoutOld,
+    newSrc: [
+      'buildscript {',
+      '  repositories {',
+      ...repositories.map((line) => `    ${line}`),
+      '  }',
+      '  dependencies {',
+      `    classpath("${CORE_HOST_ANDROID_PLUGIN}:${CORE_HOST_ANDROID_PLUGIN}.gradle.plugin:${CORE_SDK_VERSION}")`,
+      '  }',
+      '}',
+    ].join('\n'),
+    // With no block to go ahead of, the top of the file: a buildscript block is allowed before anything.
+    anchor: hasBuildscript ? BUILDSCRIPT : /^/,
+    offset: 0,
+    comment: '//',
+  }).contents;
+}
+
+// The line that starts the block, whether its `{` is on it or on the next one: the anchor is looked for a line at a time.
+const BUILDSCRIPT = /^buildscript\b/m;
+
+/**
  * Core's Android host plugin on the app module. It finds every SDK's Android hook on the settings classpath and runs
- * the contributors of the SDKs the app ships; an SDK without Android contributors costs nothing. Groovy wants a
- * `plugins { }` block first, so it goes ahead of the template's `apply plugin: "com.android.application"`.
+ * the contributors of the SDKs the app ships; an SDK without Android contributors costs nothing. It's an
+ * `apply plugin` line, ahead of the template's `apply plugin: "com.android.application"`, and not a `plugins { }`
+ * block: Groovy takes that block only before every other statement, and another config plugin may have put one at the
+ * top of the file (expo-datadog's `datadog { }`). The plugin comes from the root project's buildscript classpath.
  */
 export function configureAppBuildGradle(contents: string): string {
   const withoutOld = removeContents({ src: contents, tag: 'lokal-kmp-android-host' }).contents;
   return mergeContents({
     tag: 'lokal-kmp-android-host',
     src: withoutOld,
-    newSrc: ['plugins {', `  id "${CORE_HOST_ANDROID_PLUGIN}" version "${CORE_SDK_VERSION}"`, '}'].join('\n'),
+    newSrc: `apply plugin: "${CORE_HOST_ANDROID_PLUGIN}"`,
     anchor: /apply plugin:\s*["']com\.android\.application["']/,
     offset: 0,
     comment: '//',

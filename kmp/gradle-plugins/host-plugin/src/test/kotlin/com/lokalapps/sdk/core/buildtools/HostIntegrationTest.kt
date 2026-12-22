@@ -12,6 +12,7 @@ import org.gradle.api.Project
 import org.gradle.testfixtures.ProjectBuilder
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -107,6 +108,24 @@ class HostIntegrationTest {
             assertTrue(failure.message.orEmpty().contains("Invalid Lokal Core SDK pre-build step name"))
             assertEquals(original, dispatcher.readText())
             assertTrue(File(dispatcher.parentFile, "prebuild.d/00-valid.sh").isFile)
+        }
+    }
+
+    @Test
+    fun `a prebuild step gets no input, so one that reads it ends while the build's own input stays open`() = withProject { project ->
+        val read = File(project.projectDir, "read.txt")
+        val dispatcher = assertNotNull(
+            writePrebuildDispatcher(project, listOf(PrebuildStep("00-reads-input", "cat > '${read.path}'"))),
+        )
+        // The process's input is a pipe that this test never writes to or closes, as a CI tool's can be.
+        val process = ProcessBuilder("sh", dispatcher.path).redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+        try {
+            assertTrue(process.waitFor(30, TimeUnit.SECONDS), "The step waited for input that never ends")
+            assertEquals(0, process.exitValue())
+            assertEquals("", read.readText())
+        } finally {
+            process.destroyForcibly()
         }
     }
 

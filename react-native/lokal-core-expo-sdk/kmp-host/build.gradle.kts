@@ -111,6 +111,29 @@ kotlin {
 if (isIosBuild) {
     apply(plugin = "co.touchlab.skie")
 
+    // SKIE's classes are on the classpath for the iOS build only, and this file compiles for Android too, so its
+    // extension and what it holds are reached by name.
+    val skie = extensions.getByName("skie")
+
+    // SKIE collects usage analytics and uploads them from every build unless told not to. An app's build sends nothing
+    // on Core's account.
+    val skieAnalytics = skie.withGroovyBuilder { getProperty("analytics") }!!
+    @Suppress("UNCHECKED_CAST")
+    (skieAnalytics.withGroovyBuilder { getProperty("enabled") } as Property<Boolean>).set(false)
+
+    // kotlinx-serialization-json is exported, and its JsonArrayBuilder has three addAll overloads that are one function
+    // to Swift. SKIE renames two and warns on every build, about names that aren't Core's or an SDK's to change. The
+    // warning is off for that package only: a collision in an SDK's own Kotlin is still reported.
+    // In SKIE's own DSL: skie { features { group("kotlinx.serialization.json") { SuppressSkieWarning.NameCollision(true) } } }
+    val skieFeatures = skie.withGroovyBuilder { getProperty("features") }!!
+    val nameCollision = Class.forName("co.touchlab.skie.configuration.SuppressSkieWarning\$NameCollision", true, skie.javaClass.classLoader)
+        .getField("INSTANCE").get(null)
+    val suppressNameCollision: (Any) -> Unit = { group ->
+        group.javaClass.methods.single { it.name == "invoke" && it.parameterCount == 2 }.invoke(group, nameCollision, true)
+    }
+    skieFeatures.javaClass.methods.single { it.name == "group" && it.parameterCount == 3 }
+        .invoke(skieFeatures, "kotlinx.serialization.json", false, suppressNameCollision)
+
     val frameworkName = "LokalSdkKmp"
     val consumerRoot = file(requiredProperty("lokalConsumerRoot"))
     val iosProjectName = requiredProperty("lokalIosProjectName")
@@ -131,6 +154,8 @@ if (isIosBuild) {
             target.binaries.framework {
                 baseName = frameworkName
                 isStatic = true
+                // Kotlin can't work one out from the exported packages, and warns on every build.
+                binaryOption("bundleId", "com.lokalapps.sdk.$frameworkName")
                 xcFramework.add(this)
             }
         }
