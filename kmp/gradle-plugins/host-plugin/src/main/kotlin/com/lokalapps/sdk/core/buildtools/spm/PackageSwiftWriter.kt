@@ -28,6 +28,7 @@ internal fun writePackageSwift(
     require(minimumIosVersion.matches(Regex("[0-9]+(\\.[0-9]+){0,2}"))) { "Invalid iOS minimum version '$minimumIosVersion'" }
     val packages = vendorPackages.deduplicatedVendorPackages()
     val targets = sourceTargets.deduplicatedSourceTargets()
+    val targetProducts = targets.associate { it.name to productsUsedBy(it, packages) }
     // SwiftPM needs every target and product name in a package to be distinct.
     require(umbrellaTargetName != xcFrameworkName && targets.none { it.name == umbrellaTargetName }) {
         "The generated Swift package's umbrella '$umbrellaTargetName' must not share its name with the XCFramework " +
@@ -100,6 +101,15 @@ internal fun writePackageSwift(
     targets.forEach { st ->
         lines += "        .target("
         lines += "            name: \"${st.name}\","
+        // A target may import only what it lists itself: the umbrella's own dependencies don't reach it.
+        val products = targetProducts.getValue(st.name)
+        if (products.isNotEmpty()) {
+            lines += "            dependencies: ["
+            products.forEach { v ->
+                lines += "                .product(name: \"${v.productName}\", package: \"${v.packageName}\"),"
+            }
+            lines += "            ],"
+        }
         if (st.linkedFrameworks.isEmpty()) {
             lines += "            path: \"Sources/${st.name}\""
         } else {
@@ -134,6 +144,15 @@ internal fun writePackageSwift(
 
     writeIfChanged(File(packageDir, "Package.swift"), lines.joinToString("\n") + "\n")
 }
+
+/** The vendor packages a source target names, looked up among the contributed ones. A name nobody contributes fails. */
+internal fun productsUsedBy(target: SourceTarget, contributed: List<VendorPackage>): List<VendorPackage> =
+    target.packages.distinct().map { name ->
+        requireNotNull(contributed.firstOrNull { it.packageName == name }) {
+            "Swift source target '${target.name}' uses vendor package '$name', which no module contributes. " +
+                "Contributed packages: ${contributed.joinToString { it.packageName }.ifEmpty { "none" }}."
+        }
+    }
 
 internal fun List<VendorPackage>.deduplicatedVendorPackages(): List<VendorPackage> =
     deduplicatedByIdentity("vendor package", VendorPackage::packageName)
