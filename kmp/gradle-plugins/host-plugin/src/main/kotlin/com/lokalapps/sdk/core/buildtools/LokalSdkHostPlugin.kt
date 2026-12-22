@@ -15,6 +15,7 @@ import org.gradle.api.Project
 import org.gradle.api.provider.Provider
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
+import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 import java.util.ServiceLoader
 
 /** Applies shared KMP requirements and delegates native host generation. */
@@ -76,16 +77,6 @@ class LokalSdkHostPlugin : Plugin<Project> {
     }
 
     /**
-     * Kotlin/Native looks up everything each library uses when it links a release binary. On its own it doesn't stop
-     * for what it can't find, and the app then crashes when it reaches that code; this makes it stop the link instead.
-     * It backs up [registerIosCoreApiCheck], which is the check debug builds get: a debug binary is linked from each
-     * library's compiled cache, where nothing is reported at any log level.
-     */
-    private fun failOnMissingSymbols(target: KotlinNativeTarget) {
-        target.binaries.configureEach { binary -> binary.freeCompilerArgs += "-Xpartial-linkage-loglevel=ERROR" }
-    }
-
-    /**
      * The targets declared so far. Final inside afterEvaluate; an earlier call from a dependency
      * provider sees whatever the build script has declared up to that point.
      */
@@ -95,3 +86,19 @@ class LokalSdkHostPlugin : Plugin<Project> {
         return HostTargets(hasApple = hasApple)
     }
 }
+
+/**
+ * Kotlin/Native looks up everything each library uses when it links a release binary. On its own it doesn't stop
+ * for what it can't find, and the app then crashes when it reaches that code; this makes it stop the link instead.
+ *
+ * Release binaries only. With the flag on a debug binary, an app's first debug link failed ("There are linkage errors
+ * reported by the partial linkage engine") and named no library, though its release link passed with the flag; the
+ * same app failed that way with the flag alone and no Core in its build. Once any debug link had succeeded without
+ * the flag, it passed with it. [registerIosCoreApiCheck] is the check debug builds get.
+ */
+internal fun failOnMissingSymbols(target: KotlinNativeTarget) {
+    target.binaries.matching { it.buildType == NativeBuildType.RELEASE }
+        .configureEach { binary -> binary.freeCompilerArgs += STRICT_LINKAGE }
+}
+
+internal const val STRICT_LINKAGE = "-Xpartial-linkage-loglevel=ERROR"
