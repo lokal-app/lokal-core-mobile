@@ -150,9 +150,10 @@ jobs:
         run: swift test
 
   # The package as npm would publish it, installed and prebuilt in a new app on the lowest Expo SDK it supports (its
-  # peerDependencies) and on the newest (the test app's). The script says what that shows. Each has a Mac of its own:
-  # most of the time is the first build on an empty machine, which they spend together. A release checks the SDKs
-  # between too.
+  # peerDependencies) and on the newest (the test app's), with Core as this commit has it: the script builds it first,
+  # and says what the check shows. Each has a Mac of its own: most of the time is the first build on an empty machine,
+  # which they spend together. A release checks the SDKs between too. On the newest, the app is also built for
+  # Android, with the bridge's Kotlin tests: the one place Gradle runs on an app's Android project.
   expo:
     if: github.event_name != 'pull_request'
     runs-on: macos-15
@@ -179,7 +180,7 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
 
-      # For the Kotlin framework an iOS prebuild builds.
+      # For Core's own build, and the Kotlin framework an iOS prebuild builds from it.
       - name: Set up Java 21
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -190,14 +191,15 @@ jobs:
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Check the ${{ matrix.sdk }} Expo SDK
-        run: lokal-core-expo-sdk/scripts/check-expo-sdks.sh --${{ matrix.sdk }}
+        run: lokal-core-expo-sdk/scripts/check-expo-sdks.sh ${{ matrix.sdk == 'newest' && '--android-build' || '' }} --${{ matrix.sdk }}
 
   # The job main's rules require for the React Native package: it passes only if every job above did. It runs
   # whatever they came to, and looks: left to itself it would be skipped when one of them fails, and a skipped job
-  # counts as passed. Cancelled with the run, it's cancelled, which doesn't.
+  # counts as passed. always(), so that it runs when the run is cancelled too, and fails on the cancelled jobs: a
+  # condition that is false then would leave it skipped.
   react-native:
     needs: [package-tests, expo]
-    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    if: ${{ always() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check the package's jobs passed
