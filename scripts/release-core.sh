@@ -302,10 +302,10 @@ if [ -z "${pull_request:-}" ]; then
     step "Comparing Core's API with the last final release"
     "$repo_dir/scripts/check-api-since-release.sh" "$version" || fail "Core's API lost lines since the last final release; see above"
 
-    # Before the version is set: the check builds the iOS framework from the Core that's published, and <version>
-    # isn't yet. CI checks only the lowest and the newest SDK when a change merges.
+    # With Core as this commit has it, which the check builds first. CI checks only the lowest and the newest SDK
+    # when a change merges.
     step "Checking the React Native package on every Expo SDK it supports"
-    "$repo_dir/react-native/lokal-core-expo-sdk/scripts/check-expo-sdks.sh" | { grep -E '^(Expo SDK [0-9]+: |Not a Mac|Core .* checking Android only)' || true; } || fail "the React Native package doesn't install or prebuild on an Expo SDK it supports; run react-native/lokal-core-expo-sdk/scripts/check-expo-sdks.sh to see why"
+    "$repo_dir/react-native/lokal-core-expo-sdk/scripts/check-expo-sdks.sh" | { grep -E '^(Expo SDK [0-9]+: |Not a Mac|Building this repository)' || true; } || fail "the React Native package doesn't install or prebuild on an Expo SDK it supports; run react-native/lokal-core-expo-sdk/scripts/check-expo-sdks.sh to see why"
 
     step "Setting the version to $version"
     "$repo_dir/scripts/set-version.sh" "$version" || fail "couldn't set the version everywhere; see above. Fix the cause, discard what was set (git checkout -- .), then run this again."

@@ -1,0 +1,36 @@
+// A Gradle init script for CI's jobs that build on Core as an app does: the Expo checks and the bridge.
+// It keeps Lokal's Maven repository from answering for Core, in every build the job runs.
+//
+// Core's version changes only at a release, so that repository has the last release under the version a change has.
+// Those builds list Maven Local first, which holds the change's own build. But Gradle asks the next repository for
+// each module it doesn't find: one the change no longer publishes, or publishes under another name, would be taken
+// from the last release, and the job would pass. With this, such a module is found nowhere, and the build fails.
+//
+// The pattern is every group Core publishes: com.lokalapps.sdk.core, and one below it for each Gradle plugin's
+// marker (settings, host, host-android, producer, logging). Not all of com.lokalapps: another Lokal SDK, in a check
+// that pairs one with Core, is still to come from that repository.
+//
+// .github/actions/core-from-this-change installs this file.
+
+def lokalMaven = 'maven.getlokalapp.com'
+def core = 'com\\.lokalapps\\.sdk\\.core(\\..*)?'
+
+def keepCoreOut = { repositories ->
+    repositories.withType(MavenArtifactRepository).configureEach { repository ->
+        if (repository.url?.host == lokalMaven) {
+            repository.content { it.excludeGroupByRegex(core) }
+        }
+    }
+}
+
+// The settings' repositories: where plugins come from, and the ones shared by every project.
+beforeSettings { settings ->
+    keepCoreOut(settings.pluginManagement.repositories)
+    keepCoreOut(settings.dependencyResolutionManagement.repositories)
+}
+
+// And each project's own, which React Native's template declares, with the ones its build script takes plugins from.
+allprojects { project ->
+    keepCoreOut(project.buildscript.repositories)
+    keepCoreOut(project.repositories)
+}
