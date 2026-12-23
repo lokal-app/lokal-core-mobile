@@ -10,11 +10,9 @@
 #   scripts/check-expo-sdks.sh --newest    the newest only
 #   scripts/check-expo-sdks.sh 54 55       these SDKs
 #
-# --android-build, before any of those, also builds each app for Android (a debug build, for one ABI) and runs the
-# bridge's Kotlin unit tests in it (android/src/test, which the npm package leaves out, so they're copied in). A
-# prebuild only writes the Android project: this is what runs Gradle on it, with Core's settings and Android host
-# plugins, the app's Kotlin project and the bridge's Kotlin, none of which is compiled anywhere else. It's slow, so CI
-# asks for it on the newest SDK only. It needs the Android SDK (ANDROID_HOME).
+# --from-maven-local, before any of those, takes Core from Maven Local (~/.m2) as it is, and fails if the package's
+# version of Core isn't there. That's for CI, where one job builds Core for every job that needs it. Without it the
+# check builds Core itself, as below.
 #
 # The lowest is the `expo` range in package.json. The test app (../expo-consumer) is on the newest. CI checks those
 # two when a change merges, each in a job of its own: the lowest is where using something new breaks, and the newest
@@ -26,8 +24,9 @@
 # change to Core's Gradle plugins or runtime is checked here before it's released, and the check is the same whether
 # the package's version is published yet or not. Maven Local comes before Lokal's Maven repository in the app's
 # builds, so this Core is the one used even at a version that is published. ~/.m2 is neither read nor written.
-# A Linux machine can't build for iOS: there iOS is left out, with a line that says so, and Core is built only for
-# --android-build.
+# One module missing from that folder would still be taken from Lokal's Maven repository, where the version is
+# published: CI's jobs close that with a Gradle init script (.github/actions/core-from-this-change), and this script
+# doesn't. A Linux machine can't build for iOS: there iOS is left out, with a line that says so, and Core isn't built.
 set -euo pipefail
 
 package="$(cd "$(dirname "$0")/.." && pwd)"
@@ -37,11 +36,11 @@ kmp="$package/../../kmp"
 # The file's path goes to Node as an argument: in the script's text, a quote in a folder's name would end the string.
 major() { node -p "(/\\d+/.exec(require(process.argv[1]).$2) || [])[0] || ''" "$1"; }
 
-usage() { echo "usage: scripts/check-expo-sdks.sh [--android-build] [--lowest | --newest | <sdk>...]" >&2; exit 2; }
+usage() { echo "usage: scripts/check-expo-sdks.sh [--from-maven-local] [--lowest | --newest | <sdk>...]" >&2; exit 2; }
 
-android_build=false
-if [ "${1:-}" = --android-build ]; then
-  android_build=true
+from_maven_local=false
+if [ "${1:-}" = --from-maven-local ]; then
+  from_maven_local=true
   shift
 fi
 
@@ -75,10 +74,19 @@ fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-# Core as this repository has it, for the apps' builds. maven.repo.local is where Gradle's Maven Local is: set for the
-# publishing here, and through GRADLE_OPTS for the Gradle builds: the one each prebuild starts, and the Android app's.
+# Core as this repository has it, for the iOS build: from Maven Local when told it's there, and built here if not.
+# maven.repo.local is where Gradle's Maven Local is: set for the publishing here, and through GRADLE_OPTS for the
+# Gradle build each prebuild starts.
 from_tree=false
-if [ "$platform" = all ] || $android_build; then
+if $from_maven_local; then
+  from_tree=true
+  there="$HOME/.m2/repository/com/lokalapps/sdk/core/core-runtime/$core/core-runtime-$core.pom"
+  if [ ! -f "$there" ]; then
+    echo "Core $core isn't in Maven Local ($there). Publish it first: ./gradlew publishToMavenLocal, from kmp/." >&2
+    exit 1
+  fi
+  echo "Taking Core $core from Maven Local"
+elif [ "$platform" = all ]; then
   from_tree=true
   maven_local="$work/m2"
   if [[ $maven_local =~ [[:space:]] ]]; then
@@ -111,7 +119,7 @@ for sdk in "${sdks[@]}"; do
     const config = JSON.parse(fs.readFileSync(file, "utf8"));
     config.expo.ios = { ...config.expo.ios, bundleIdentifier: "com.example.expocheck" };
     config.expo.android = { ...config.expo.android, package: "com.example.expocheck" };
-    // With Core from the Maven Local folder built above, where there is one.
+    // With Core from Maven Local, where it was built or found above.
     const core = process.argv[2] === "true" ? ["@lokal-dev/react-native-core", { useMavenLocal: true }] : "@lokal-dev/react-native-core";
     config.expo.plugins = [...(config.expo.plugins || []), core];
     fs.writeFileSync(file, JSON.stringify(config, null, 2));
@@ -163,15 +171,5 @@ for sdk in "${sdks[@]}"; do
       fi
     esac
   done
-  also=
-  if $android_build; then
-    echo "Expo SDK $sdk: building the Android app and running the bridge's tests"
-    # The package's own tests, into the copy of it the app installed: Gradle builds the bridge from there.
-    cp -R "$package/android/src/test" "$app/node_modules/@lokal-dev/react-native-core/android/src/test"
-    # One ABI: the app's native code is React Native's, and building it four times over shows nothing more.
-    (cd "$app/android" && ./gradlew :app:assembleDebug :lokal-dev-react-native-core:testDebugUnitTest \
-      -PreactNativeArchitectures=arm64-v8a --console=plain -q)
-    also=", built for Android, bridge tests passed"
-  fi
-  echo "Expo SDK $sdk: installed and prebuilt ($platform)$also"
+  echo "Expo SDK $sdk: installed and prebuilt ($platform)"
 done

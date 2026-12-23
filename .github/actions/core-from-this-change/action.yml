@@ -1,0 +1,31 @@
+name: Core from this change
+description: Puts the Core that the sdk-publish job built in Maven Local, and keeps Lokal's Maven repository from answering for Core.
+
+# For a job that builds on Core as an app does. It needs the sdk-publish job (needs: sdk-publish) and a checkout.
+# Run it after "Set up Gradle".
+runs:
+  using: composite
+  steps:
+    # What sdk-publish published: every module of Core, built from this change.
+    - name: Fetch the Core this change builds
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: core-maven-local
+        path: ~/.m2/repository/com/lokalapps
+
+    # Gradle runs every file in this folder for every build, the one an Expo prebuild starts too.
+    - name: Keep the last release out of the build
+      shell: bash
+      run: |
+        mkdir -p ~/.gradle/init.d
+        cp .github/ci/core-from-this-change.init.gradle ~/.gradle/init.d/
+        # A job that found no Core here would go on to fail for a reason that is harder to read.
+        version="$(sed -n 's/^coreSdkVersion=//p' kmp/gradle.properties)"
+        if [ -z "$version" ]; then
+          echo "::error::kmp/gradle.properties has no coreSdkVersion."
+          exit 1
+        fi
+        if [ ! -e "$HOME/.m2/repository/com/lokalapps/sdk/core/core-runtime/$version/core-runtime-$version.pom" ]; then
+          echo "::error::Core $version isn't in Maven Local: the sdk-publish job's artifact doesn't hold it."
+          exit 1
+        fi

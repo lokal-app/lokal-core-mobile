@@ -7,12 +7,13 @@ name: CI
 # A push to a pull request starts this workflow too, but every job skips itself. main's rules require the kotlin and
 # react-native jobs, and a skipped job counts as passed, which is what lets a pull request enter the queue.
 #
-# The React Native package's checks are three jobs at once, so a merge waits for the slowest and not for their sum:
-# its tests, and its check on the lowest and on the newest Expo SDK. The react-native job is what main's rules know:
-# it passes only if all three did.
+# The React Native package's checks are jobs side by side, so a merge waits for the slowest and not for their sum:
+# its tests, its check on the lowest and on the newest Expo SDK, and a build of its Kotlin and of its Swift in the
+# test app. All but the tests build on Core as an app does, and take it from one job, sdk-publish, which builds it
+# from the change. The react-native job is what main's rules know: it passes only if all of them did.
 #
-# All but that one run on a Mac. Core's needs Xcode for the iOS targets, their simulator tests and the iOS half of the
-# API check. The package's need it for the Swift tests and for the iOS half of the check on an Expo SDK.
+# Most run on a Mac. Core's needs Xcode for the iOS targets, their simulator tests and the iOS half of the API check.
+# The package's need it for the Swift, and for the iOS half of the check on an Expo SDK.
 on:
   pull_request:
   merge_group:
@@ -149,12 +150,50 @@ jobs:
         working-directory: react-native/lokal-core-expo-sdk
         run: swift test
 
+  # Builds Core once and publishes it to Maven Local, for every job that builds on Core as an app does: the Expo
+  # checks and the bridge. It keeps Lokal's folder of Maven Local with the run, and each of those jobs fetches it
+  # (.github/actions/core-from-this-change). So they all build on the same files, and on this change: Core's version
+  # changes only at a release, so Lokal's Maven repository has the last release under the version a change has. On a
+  # Mac, for the iOS targets.
+  sdk-publish:
+    if: github.event_name != 'pull_request'
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      # A runner of GitHub's starts with nothing of Lokal's in Maven Local. One that keeps its files between jobs
+      # could hold an older build, and publishing never removes a module the change no longer has.
+      - name: Empty Maven Local of Lokal's libraries
+        run: rm -rf ~/.m2/repository/com/lokalapps
+
+      - name: Publish Core to Maven Local
+        working-directory: kmp
+        run: ./gradlew publishToMavenLocal
+
+      - name: Keep the published Core with this run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-maven-local
+          path: ~/.m2/repository/com/lokalapps
+          if-no-files-found: error
+          retention-days: 1
+
   # The package as npm would publish it, installed and prebuilt in a new app on the lowest Expo SDK it supports (its
-  # peerDependencies) and on the newest (the test app's), with Core as this commit has it: the script builds it first,
-  # and says what the check shows. Each has a Mac of its own: most of the time is the first build on an empty machine,
-  # which they spend together. A release checks the SDKs between too. On the newest, the app is also built for
-  # Android, with the bridge's Kotlin tests: the one place Gradle runs on an app's Android project.
+  # peerDependencies) and on the newest (the test app's). The script says what that shows. Each has a Mac of its own.
+  # Core comes from sdk-publish, so the iOS framework is built with this change's Gradle plugins, from its Kotlin
+  # libraries. A release checks the SDKs between too.
   expo:
+    needs: sdk-publish
     if: github.event_name != 'pull_request'
     runs-on: macos-15
     strategy:
@@ -180,7 +219,7 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
 
-      # For Core's own build, and the Kotlin framework an iOS prebuild builds from it.
+      # For the Kotlin framework an iOS prebuild builds.
       - name: Set up Java 21
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -190,15 +229,125 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
+      # Without this the framework would be built from the last release, not from this change. The check below is
+      # told to fail if it doesn't find Core in Maven Local.
+      - name: Take Core from this change
+        uses: ./.github/actions/core-from-this-change
+
       - name: Check the ${{ matrix.sdk }} Expo SDK
-        run: lokal-core-expo-sdk/scripts/check-expo-sdks.sh ${{ matrix.sdk == 'newest' && '--android-build' || '' }} --${{ matrix.sdk }}
+        run: lokal-core-expo-sdk/scripts/check-expo-sdks.sh --from-maven-local --${{ matrix.sdk }}
+
+  # What the Expo checks never do: run Gradle on an app's Android project. They only prebuild, which writes it. This
+  # prebuilds the test app for Android and builds it against the Core sdk-publish built: Core's settings and Android
+  # host plugins run, and the app's Kotlin project and the package's own Kotlin are compiled, none of which happens
+  # anywhere else. Then the package's unit tests. On Linux: an Android build needs no Mac.
+  bridge-android:
+    needs: sdk-publish
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: react-native
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: react-native/package-lock.json
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Set up Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Take Core from this change
+        uses: ./.github/actions/core-from-this-change
+
+      # The test app's app.json takes Lokal's libraries from Maven Local.
+      - name: Prebuild the test app for Android
+        working-directory: react-native/expo-consumer
+        run: CI=1 npx expo prebuild --no-install --platform android
+
+      # One ABI: the app's native code is React Native's, and building it four times over shows nothing more.
+      - name: Build the app and test the bridge
+        working-directory: react-native/expo-consumer/android
+        run: ./gradlew :app:assembleDebug :lokal-dev-react-native-core:testDebugUnitTest -PreactNativeArchitectures=arm64-v8a
+
+  # The same for the package's Swift, of which "swift test" compiles one file. The prebuild builds the app's Kotlin
+  # framework from the Core sdk-publish built, and the package's pod is then compiled against it, for the simulator.
+  # Only that pod and the pods it needs are built, not the app.
+  #
+  # On macOS 26, not 15 as the other jobs: the newest Expo SDK's own pods need Swift 6.2, which comes with Xcode 26.
+  # The Xcode that macOS 15's runner uses has Swift 6.1, and the build stops in Expo's pod before it reaches ours.
+  bridge-ios:
+    needs: sdk-publish
+    if: github.event_name != 'pull_request'
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: react-native
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: react-native/package-lock.json
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Set up Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Take Core from this change
+        uses: ./.github/actions/core-from-this-change
+
+      - name: Prebuild the test app for iOS
+        working-directory: react-native/expo-consumer
+        run: CI=1 npx expo prebuild --no-install --platform ios
+
+      # CocoaPods fails on some paths unless the language is set.
+      - name: Install the pods
+        working-directory: react-native/expo-consumer/ios
+        run: LANG=en_US.UTF-8 pod install
+
+      # By target, so no scheme is needed. What it builds goes outside the checkout.
+      - name: Build the bridge
+        working-directory: react-native/expo-consumer
+        run: |
+          xcodebuild -project ios/Pods/Pods.xcodeproj -target LokalReactNativeCore \
+            -sdk iphonesimulator -configuration Debug -arch arm64 \
+            SYMROOT="$RUNNER_TEMP/bridge/products" OBJROOT="$RUNNER_TEMP/bridge/objects" \
+            CODE_SIGNING_ALLOWED=NO build
 
   # The job main's rules require for the React Native package: it passes only if every job above did. It runs
   # whatever they came to, and looks: left to itself it would be skipped when one of them fails, and a skipped job
   # counts as passed. always(), so that it runs when the run is cancelled too, and fails on the cancelled jobs: a
-  # condition that is false then would leave it skipped.
+  # condition that is false then would leave it skipped. When sdk-publish fails, the jobs that need it are skipped,
+  # and this fails on them.
   react-native:
-    needs: [package-tests, expo]
+    needs: [package-tests, expo, bridge-android, bridge-ios]
     if: ${{ always() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     steps:
@@ -206,7 +355,11 @@ jobs:
         env:
           TESTS: ${{ needs.package-tests.result }}
           EXPO: ${{ needs.expo.result }}
+          ANDROID: ${{ needs.bridge-android.result }}
+          IOS: ${{ needs.bridge-ios.result }}
         run: |
           echo "package-tests: $TESTS"
           echo "expo: $EXPO"
-          [ "$TESTS" = success ] && [ "$EXPO" = success ]
+          echo "bridge-android: $ANDROID"
+          echo "bridge-ios: $IOS"
+          [ "$TESTS" = success ] && [ "$EXPO" = success ] && [ "$ANDROID" = success ] && [ "$IOS" = success ]
