@@ -69,6 +69,12 @@ subprojects {
                 name = "release"
                 url = uri(releaseRepository)
             }
+            // Core as an app's build would get it, for a test that resolves it the way an app does
+            // (gradle-plugins/settings-plugin's OlderSdkSettingsClasspathTest). No release reads this folder.
+            repositories.maven {
+                name = "pluginTest"
+                url = uri(rootProject.layout.buildDirectory.dir("plugin-test-repository"))
+            }
         }
         // Each publication's own task too, or one asked for by name could run first and have its files cleaned away.
         tasks.matching { it.name.endsWith("ToReleaseRepository") }.configureEach { mustRunAfter(cleanReleaseRepository) }

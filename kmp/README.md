@@ -146,6 +146,8 @@ The app's Core version is the version of Core's host plugins it applies (`com.lo
 
 Core's settings plugin (`com.lokalapps.sdk.core.settings`, in `settings.gradle.kts`) must be at that same version: both host plugins stop the build when it isn't, naming both versions. A build without the settings plugin isn't checked.
 
+The settings plugin is also what gives Core's host plugins their own version of `host-spi` and `host-android-spi`, the modules SDKs' Gradle plugins are compiled against. An SDK's settings plugin brings them to the settings classpath at the version of the Core it was built on, and the host plugins are given that classpath's copies. Core's settings plugin asks for both at its own version, and Gradle takes the higher. In a build without it, beside an SDK built on an older Core, the host plugins get the older copies and can fail with a `NoSuchMethodError`.
+
 The KMP host plugin checks at sync, from what each SDK's plugin declares, and sets every request for Core's runtime to its own version. The Android host plugin raises Core's runtime to its own version with a constraint and checks each runtime classpath once it resolves, from the SDK libraries' dependencies. Versions that aren't semantic versions are not compared.
 
 ### What each SDK uses of Core
