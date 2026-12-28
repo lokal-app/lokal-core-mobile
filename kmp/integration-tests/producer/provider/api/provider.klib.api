@@ -27,5 +27,7 @@ final fun fixture/everyTypeInProvider(): kotlin.collections/List<kotlin/Any?> //
 final fun fixture/keysInProvider(): kotlin.collections/Set<kotlin/String> // fixture/keysInProvider|keysInProvider(){}[0]
 final fun fixture/providerMessage() // fixture/providerMessage|providerMessage(){}[0]
 final fun fixture/readInProvider(kotlin/String): kotlin/String? // fixture/readInProvider|readInProvider(kotlin.String){}[0]
+final suspend fun fixture/fileInProvider(kotlin/String, kotlin/String): com.lokalapps.sdk.core.settings/SdkFile // fixture/fileInProvider|fileInProvider(kotlin.String;kotlin.String){}[0]
+final suspend fun fixture/fileNamesInProvider(kotlin/String): kotlin.collections/Set<kotlin/String> // fixture/fileNamesInProvider|fileNamesInProvider(kotlin.String){}[0]
 final suspend fun fixture/secretInProvider(kotlin/String): com.lokalapps.sdk.core.settings/Secret // fixture/secretInProvider|secretInProvider(kotlin.String){}[0]
 final suspend fun fixture/secretKeysInProvider(): kotlin.collections/Set<kotlin/String> // fixture/secretKeysInProvider|secretKeysInProvider(){}[0]

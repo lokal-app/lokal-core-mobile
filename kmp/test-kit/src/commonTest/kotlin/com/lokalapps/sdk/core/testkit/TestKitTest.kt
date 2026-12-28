@@ -1,6 +1,8 @@
 package com.lokalapps.sdk.core.testkit
 
 import com.lokalapps.sdk.core.logging.Log
+import com.lokalapps.sdk.core.settings.SdkFile
+import com.lokalapps.sdk.core.settings.SdkFiles
 import com.lokalapps.sdk.core.settings.SdkSecrets
 import com.lokalapps.sdk.core.settings.Secret
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +55,16 @@ class TestKitTest {
             assertEquals("saved", SdkSecrets.stringFromSdk("com.example.sdk", "token").valueOrNull)
         }
         runSdkTest { assertEquals(Secret.NotStored, SdkSecrets.stringFromSdk("com.example.sdk", "token")) }
+    }
+
+    @OptIn(com.lokalapps.sdk.core.settings.CompilerSettingsApi::class)
+    @Test fun eachTestStartsWithNoFilesAndKeepsItsOwnInMemory() {
+        runSdkTest {
+            assertEquals(SdkFile.NotStored, SdkFiles.readFromSdk("com.example.sdk", "reports", "one.json"))
+            assertTrue(SdkFiles.writeFromSdk("com.example.sdk", "reports", "one.json", "saved"))
+            assertEquals("saved", SdkFiles.readFromSdk("com.example.sdk", "reports", "one.json").textOrNull)
+        }
+        runSdkTest { assertTrue(SdkFiles.namesFromSdk("com.example.sdk", "reports").isEmpty()) }
     }
 
     @Test fun jsonHelpersBuildObjectsAndCheckExactKeys() {

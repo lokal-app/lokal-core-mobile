@@ -27,7 +27,7 @@ kotlin {
         commonMain.dependencies {
             implementation(libs.kotlin.stdlib)
             api(project(":runtime:core-logging"))
-            // runSdkTest keeps SdkSecrets in memory: a test has no keystore.
+            // runSdkTest keeps SdkSecrets and SdkFiles in memory: a test has no keystore, and should leave no files.
             implementation(project(":runtime:core-settings"))
             api(kotlin("test"))
             api(libs.coroutines.test)

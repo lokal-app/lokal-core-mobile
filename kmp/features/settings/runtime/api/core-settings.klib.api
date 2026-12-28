@@ -32,6 +32,32 @@ final class com.lokalapps.sdk.core.settings/SdkSettingsStore { // com.lokalapps.
     final fun string(kotlin/String): kotlin/String? // com.lokalapps.sdk.core.settings/SdkSettingsStore.string|string(kotlin.String){}[0]
 }
 
+sealed class com.lokalapps.sdk.core.settings/SdkFile { // com.lokalapps.sdk.core.settings/SdkFile|null[0]
+    final val textOrNull // com.lokalapps.sdk.core.settings/SdkFile.textOrNull|{}textOrNull[0]
+        final fun <get-textOrNull>(): kotlin/String? // com.lokalapps.sdk.core.settings/SdkFile.textOrNull.<get-textOrNull>|<get-textOrNull>(){}[0]
+
+    final class Found : com.lokalapps.sdk.core.settings/SdkFile { // com.lokalapps.sdk.core.settings/SdkFile.Found|null[0]
+        constructor <init>(kotlin/String) // com.lokalapps.sdk.core.settings/SdkFile.Found.<init>|<init>(kotlin.String){}[0]
+
+        final val text // com.lokalapps.sdk.core.settings/SdkFile.Found.text|{}text[0]
+            final fun <get-text>(): kotlin/String // com.lokalapps.sdk.core.settings/SdkFile.Found.text.<get-text>|<get-text>(){}[0]
+
+        final fun toString(): kotlin/String // com.lokalapps.sdk.core.settings/SdkFile.Found.toString|toString(){}[0]
+    }
+
+    final object NotStored : com.lokalapps.sdk.core.settings/SdkFile { // com.lokalapps.sdk.core.settings/SdkFile.NotStored|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.lokalapps.sdk.core.settings/SdkFile.NotStored.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.lokalapps.sdk.core.settings/SdkFile.NotStored.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.lokalapps.sdk.core.settings/SdkFile.NotStored.toString|toString(){}[0]
+    }
+
+    final object Unavailable : com.lokalapps.sdk.core.settings/SdkFile { // com.lokalapps.sdk.core.settings/SdkFile.Unavailable|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.lokalapps.sdk.core.settings/SdkFile.Unavailable.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.lokalapps.sdk.core.settings/SdkFile.Unavailable.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.lokalapps.sdk.core.settings/SdkFile.Unavailable.toString|toString(){}[0]
+    }
+}
+
 sealed class com.lokalapps.sdk.core.settings/Secret { // com.lokalapps.sdk.core.settings/Secret|null[0]
     final val valueOrNull // com.lokalapps.sdk.core.settings/Secret.valueOrNull|{}valueOrNull[0]
         final fun <get-valueOrNull>(): kotlin/String? // com.lokalapps.sdk.core.settings/Secret.valueOrNull.<get-valueOrNull>|<get-valueOrNull>(){}[0]
@@ -56,6 +82,20 @@ sealed class com.lokalapps.sdk.core.settings/Secret { // com.lokalapps.sdk.core.
         final fun hashCode(): kotlin/Int // com.lokalapps.sdk.core.settings/Secret.Unavailable.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // com.lokalapps.sdk.core.settings/Secret.Unavailable.toString|toString(){}[0]
     }
+}
+
+final object com.lokalapps.sdk.core.settings/SdkFiles { // com.lokalapps.sdk.core.settings/SdkFiles|null[0]
+    final fun keepInMemory() // com.lokalapps.sdk.core.settings/SdkFiles.keepInMemory|keepInMemory(){}[0]
+    final suspend fun clear(kotlin/String): kotlin/Boolean // com.lokalapps.sdk.core.settings/SdkFiles.clear|clear(kotlin.String){}[0]
+    final suspend fun clearFromSdk(kotlin/String, kotlin/String): kotlin/Boolean // com.lokalapps.sdk.core.settings/SdkFiles.clearFromSdk|clearFromSdk(kotlin.String;kotlin.String){}[0]
+    final suspend fun delete(kotlin/String, kotlin/String): kotlin/Boolean // com.lokalapps.sdk.core.settings/SdkFiles.delete|delete(kotlin.String;kotlin.String){}[0]
+    final suspend fun deleteFromSdk(kotlin/String, kotlin/String, kotlin/String): kotlin/Boolean // com.lokalapps.sdk.core.settings/SdkFiles.deleteFromSdk|deleteFromSdk(kotlin.String;kotlin.String;kotlin.String){}[0]
+    final suspend fun names(kotlin/String): kotlin.collections/Set<kotlin/String> // com.lokalapps.sdk.core.settings/SdkFiles.names|names(kotlin.String){}[0]
+    final suspend fun namesFromSdk(kotlin/String, kotlin/String): kotlin.collections/Set<kotlin/String> // com.lokalapps.sdk.core.settings/SdkFiles.namesFromSdk|namesFromSdk(kotlin.String;kotlin.String){}[0]
+    final suspend fun read(kotlin/String, kotlin/String): com.lokalapps.sdk.core.settings/SdkFile // com.lokalapps.sdk.core.settings/SdkFiles.read|read(kotlin.String;kotlin.String){}[0]
+    final suspend fun readFromSdk(kotlin/String, kotlin/String, kotlin/String): com.lokalapps.sdk.core.settings/SdkFile // com.lokalapps.sdk.core.settings/SdkFiles.readFromSdk|readFromSdk(kotlin.String;kotlin.String;kotlin.String){}[0]
+    final suspend fun write(kotlin/String, kotlin/String, kotlin/String): kotlin/Boolean // com.lokalapps.sdk.core.settings/SdkFiles.write|write(kotlin.String;kotlin.String;kotlin.String){}[0]
+    final suspend fun writeFromSdk(kotlin/String, kotlin/String, kotlin/String, kotlin/String): kotlin/Boolean // com.lokalapps.sdk.core.settings/SdkFiles.writeFromSdk|writeFromSdk(kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
 }
 
 final object com.lokalapps.sdk.core.settings/SdkSecrets { // com.lokalapps.sdk.core.settings/SdkSecrets|null[0]

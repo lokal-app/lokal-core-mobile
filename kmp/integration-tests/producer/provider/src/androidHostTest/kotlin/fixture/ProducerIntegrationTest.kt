@@ -6,6 +6,8 @@ import com.lokalapps.sdk.core.CoreSdkInfo
 import com.lokalapps.sdk.core.settings.SdkSettings
 import com.lokalapps.sdk.core.settings.CompilerSettingsApi
 import com.lokalapps.sdk.core.settings.Secret
+import com.lokalapps.sdk.core.settings.SdkFile
+import com.lokalapps.sdk.core.settings.SdkFiles
 import com.lokalapps.sdk.core.settings.SdkSecrets
 import com.lokalapps.sdk.core.settings.SettingsToolingApi
 import com.lokalapps.sdk.core.testkit.runSdkTest
@@ -123,5 +125,24 @@ class ProducerIntegrationTest {
         assertTrue(clearSecretsInCore())
         assertEquals(Secret.NotStored, secretInProvider("token"))
         assertEquals("theirs", SdkSecrets.stringFromSdk("com.example.paymentsdk", "token").valueOrNull)
+    }
+
+    /** `SdkFiles`' suspending calls are rewritten to the SDK's own files, shared by its modules and no one else's. */
+    @OptIn(CompilerSettingsApi::class)
+    @Test fun filesAreTheSdksOwn() = runSdkTest {
+        assertTrue(SdkFiles.writeFromSdk("com.example.paymentsdk", "reports", "one.json", "theirs"))
+        assertEquals(SdkFile.NotStored, fileInProvider("reports", "one.json"))
+        assertTrue(saveFileInCore("reports", "one.json", "ours"))
+        assertTrue(saveFileInCore("reports", "two.json", "also ours"))
+        assertTrue(saveFileInCore("drafts", "one.json", "a draft"))
+        assertEquals("ours", fileInProvider("reports", "one.json").textOrNull)
+        assertEquals(setOf("one.json", "two.json"), fileNamesInProvider("reports"))
+        assertEquals("ours", SdkFiles.readFromSdk("com.example.callingsdk", "reports", "one.json").textOrNull)
+        assertTrue(deleteFileInCore("reports", "two.json"))
+        assertEquals(setOf("one.json"), fileNamesInProvider("reports"))
+        assertTrue(clearFilesInCore("reports"))
+        assertEquals(SdkFile.NotStored, fileInProvider("reports", "one.json"))
+        assertEquals("a draft", fileInProvider("drafts", "one.json").textOrNull)
+        assertEquals("theirs", SdkFiles.readFromSdk("com.example.paymentsdk", "reports", "one.json").textOrNull)
     }
 }

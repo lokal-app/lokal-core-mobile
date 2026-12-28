@@ -100,7 +100,7 @@ class SdkSettingsStore internal constructor(val name: String) {
     private fun checked(key: String): String = key.also { require(it.isNotEmpty()) { "A setting needs a key." } }
 }
 
-private val STORE_NAME = Regex("[A-Za-z0-9._-]{1,100}")
+internal val STORE_NAME = Regex("[A-Za-z0-9._-]{1,100}")
 
 /**
  * A store's name is part of a file's name on both platforms, so it's kept to what every file system takes: letters,
