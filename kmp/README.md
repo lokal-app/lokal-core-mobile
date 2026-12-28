@@ -18,7 +18,7 @@ kmp/
 │   └── producer-plugin/
 ├── features/logging/
 │   ├── runtime/          # Publishes core-logging
-│   └── compiler-plugin/  # Build-time attribution only (Log and SdkSettings calls)
+│   └── compiler-plugin/  # Build-time attribution only (Log, SdkSettings, SdkSecrets and SdkFiles calls)
 ├── features/settings/
 │   └── runtime/          # Publishes core-settings
 ├── features/images/
@@ -242,7 +242,7 @@ Publish these tools before publishing an SDK adapter. SDK catalogs pin the tooli
 
 ## Settings (`core-settings`)
 
-`SdkSettings` keeps small values an SDK needs across app restarts, such as a setting the user picked. A call that wakes a closed app, for example, can read them before any app code runs. Any thread. It's for small options: a secret, such as a token, goes in `SdkSecrets` below, and anything large is the SDK's own to store.
+`SdkSettings` keeps small values an SDK needs across app restarts, such as a setting the user picked. A call that wakes a closed app, for example, can read them before any app code runs. Any thread. It's for small options: a secret, such as a token, goes in `SdkSecrets` below, and a small text file, such as a report that waits to be uploaded, goes in `SdkFiles` below that. Anything large is the SDK's own to store.
 
 ```kotlin
 SdkSettings.setString("ringtone", uri)            // null removes it
@@ -292,12 +292,48 @@ Core reports each kind of trouble as a non-fatal of its own, once per app run, s
 
 | Event | When | Details |
 |---|---|---|
-| `storage_not_started` | Android: used before Core's startup hook ran. Settings are then kept in memory; secrets are `Unavailable` | `store` |
+| `storage_not_started` | Android: used before Core's startup hook ran. Settings are then kept in memory; secrets and files are `Unavailable` | `store` |
 | `secrets_locked` | The phone hasn't been unlocked since it restarted. Expected, and the largest group | `store` |
 | `secrets_retried` | The keystore was busy and answered on a later try. The SDK got its answer | `store`, `tries`, `error` |
 | `secrets_unavailable` | The keystore didn't answer in three tries | `store`, `tries`, `error` |
 | `secrets_lost` | A secret couldn't be decrypted any more and was removed | `store`, `key`, `error` |
 | `secrets_key_replaced` | Android: the Keystore's key couldn't be used any more and Core made a new one. Every SDK's saved secrets on that phone are lost; each read of one then reports `secrets_lost`. Reported each time it happens | `error` |
+| `files_unavailable` | The file system refused a read or a write of `SdkFiles`. No file's text is carried | `store`, `error` |
+
+## Files (`core-settings`)
+
+`SdkFiles` keeps small text files an SDK needs across app restarts, such as a report that waits to be uploaded. It's in the same module as `SdkSettings`, and for SDKs only in the same way: the compiler plugin gives each call the SDK's ID, an SDK reaches only its own files, and a call from code the plugin didn't build throws.
+
+```kotlin
+val saved: Boolean = SdkFiles.write("reports", "report-1.json", json)   // replaces the file
+for (name in SdkFiles.names("reports")) {
+    when (val report = SdkFiles.read("reports", name)) {
+        is SdkFile.Found -> if (upload(report.text)) SdkFiles.delete("reports", name)
+        SdkFile.NotStored -> Unit            // deleted since it was listed
+        SdkFile.Unavailable -> Unit          // it may still be there; try again later
+    }
+}
+```
+
+`clear` removes every file in a folder, uploaded or not. It's for when the SDK no longer wants any of them, such as at sign-out:
+
+```kotlin
+SdkFiles.clear("reports")
+```
+
+Every function suspends: Core never makes the caller's thread wait for the file system.
+
+- **Small text files, written and read whole.** Keep a file under about a megabyte. There are no streams and no way to read or change a part of a file. Anything larger is the SDK's own to store.
+- **Not encrypted.** A secret goes in `SdkSecrets`.
+- **Folders.** A file is in a folder, and `names` and `clear` work on one folder. A folder is there once a file is written to it. A folder's name and a file's name are each 1 to 100 letters, digits, `.`, `-` or `_`, and not `.` or `..`; any other name throws `IllegalArgumentException`.
+- **No limits of Core's.** Core doesn't count a folder's files or remove old ones. The SDK lists a folder and deletes what it no longer needs.
+- **A write replaces the file in one step.** The text goes to a temporary file that is then renamed into place, so a crash midway leaves the old file. The temporary file is never in `names`.
+- **What the answers mean.** `write` answers false when the file wasn't saved, and the old file stays. `clear` answers false when not every file could be removed. `delete` answers true when the file is gone, also when it was never there. `names` is empty when storage can't be read. `SdkFile.Unavailable` is not `NotStored`: the file may still be there, and a later read may give it.
+- **Where:** `lokal/files/<SDK ID>/<folder>/<name>` on both platforms, under the app's no-backup directory on Android and under Application Support on iOS.
+- **Never in a backup, never on another phone,** and gone when the app is deleted, on both platforms. On iOS, files can be read and written once the phone has been unlocked after a restart, also while it's locked again.
+- **Tests.** `runSdkTest` in `core-test-kit` keeps files in memory, with none at the start of each test; `SdkFiles.keepInMemory()` does the same by hand, after opting in to `SettingsToolingApi`.
+
+Core reports trouble as a non-fatal, once per app run for each kind, in the table above: `files_unavailable` when the file system refuses, and `storage_not_started` when Core's startup hook hasn't run on Android. Neither carries a file's text.
 
 ## Images (`core-images`)
 
@@ -421,7 +457,7 @@ SDKs use Core Log directly. Registering a logger through `Log.setLogger` affects
 
 Run `validateLokalProducer` explicitly in an SDK's publishing pipeline, then publish. The convention also attaches validation to `check` and publishing tasks. An independent pipeline invocation matters: if someone removes the entire producer plugin, the explicit task invocation fails rather than silently skipping checks.
 
-The standalone published-artifact fixture checks two automatically configured modules, aliases/default/named arguments, all log levels, reusable identity APIs, lambda adapters, lazy filtering, settings shared by an SDK's modules (also with the identifier hidden) and native compilation. `-PtestUnsupportedReference=true` must fail the build, naming the `Log` and `SdkSettings` function references, `-PtestNoOptOut=true` must fail `validateLokalProducer` because the fixture's `:core` then has no test and no `allowNoTests` reason, and `-PtestUncheckedAbi=true` must skip `:core:checkKotlinAbi`. Its `:provider` leaves a marked function out of both API files with one `abiValidation` filter, which `checkKotlinAbi` checks:
+The standalone published-artifact fixture checks two automatically configured modules, aliases/default/named arguments, all log levels, reusable identity APIs, lambda adapters, lazy filtering, settings, secrets and files shared by an SDK's modules (also with the identifier hidden) and native compilation. `-PtestUnsupportedReference=true` must fail the build, naming the `Log`, `SdkSettings` and `SdkFiles` function references, `-PtestNoOptOut=true` must fail `validateLokalProducer` because the fixture's `:core` then has no test and no `allowNoTests` reason, and `-PtestUncheckedAbi=true` must skip `:core:checkKotlinAbi`. Its `:provider` leaves a marked function out of both API files with one `abiValidation` filter, which `checkKotlinAbi` checks:
 
 ```sh
 ./gradlew -p integration-tests/producer validateLokalProducer checkKotlinAbi :provider:testAndroidHostTest :provider:compileKotlinIosSimulatorArm64

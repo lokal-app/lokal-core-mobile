@@ -28,5 +28,8 @@ final fun fixture/namedArguments() // fixture/namedArguments|namedArguments(){}[
 final fun fixture/saveEveryTypeInCore() // fixture/saveEveryTypeInCore|saveEveryTypeInCore(){}[0]
 final fun fixture/saveInCore(kotlin/String, kotlin/String?) // fixture/saveInCore|saveInCore(kotlin.String;kotlin.String?){}[0]
 final fun fixture/taggedMessage() // fixture/taggedMessage|taggedMessage(){}[0]
+final suspend fun fixture/clearFilesInCore(kotlin/String): kotlin/Boolean // fixture/clearFilesInCore|clearFilesInCore(kotlin.String){}[0]
 final suspend fun fixture/clearSecretsInCore(): kotlin/Boolean // fixture/clearSecretsInCore|clearSecretsInCore(){}[0]
+final suspend fun fixture/deleteFileInCore(kotlin/String, kotlin/String): kotlin/Boolean // fixture/deleteFileInCore|deleteFileInCore(kotlin.String;kotlin.String){}[0]
+final suspend fun fixture/saveFileInCore(kotlin/String, kotlin/String, kotlin/String): kotlin/Boolean // fixture/saveFileInCore|saveFileInCore(kotlin.String;kotlin.String;kotlin.String){}[0]
 final suspend fun fixture/saveSecretInCore(kotlin/String, kotlin/String?): kotlin/Boolean // fixture/saveSecretInCore|saveSecretInCore(kotlin.String;kotlin.String?){}[0]

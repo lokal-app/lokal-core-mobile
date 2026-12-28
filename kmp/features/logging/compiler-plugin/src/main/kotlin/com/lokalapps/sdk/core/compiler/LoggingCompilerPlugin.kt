@@ -69,10 +69,13 @@ private val SETTINGS_FUNCTIONS = setOf(
 )
 private const val SECRETS = "com.lokalapps.sdk.core.settings.SdkSecrets"
 private val SECRETS_FUNCTIONS = setOf("string", "setString", "keys", "clear")
+private const val FILES = "com.lokalapps.sdk.core.settings.SdkFiles"
+private val FILES_FUNCTIONS = setOf("read", "write", "delete", "names", "clear")
 
-/** Whether [name] of [owner] is a call that needs the SDK's store: one of `SdkSettings`' or `SdkSecrets`'. */
+/** Whether [name] of [owner] is a call that needs the SDK's store: one of `SdkSettings`', `SdkSecrets`' or `SdkFiles`'. */
 private fun isStoreFunction(owner: String?, name: String): Boolean =
-    (owner == SETTINGS && name in SETTINGS_FUNCTIONS) || (owner == SECRETS && name in SECRETS_FUNCTIONS)
+    (owner == SETTINGS && name in SETTINGS_FUNCTIONS) || (owner == SECRETS && name in SECRETS_FUNCTIONS) ||
+        (owner == FILES && name in FILES_FUNCTIONS)
 
 /**
  * Gives an SDK's calls to Core its identity: `Log.i { … }` becomes `Log.iFromSdk(sdkId, nickname, module, …)`, and
@@ -128,7 +131,7 @@ private class LoggingIrExtension(
                 }
             }
 
-            /** `SdkSettings.string(key)` becomes `SdkSettings.stringFromSdk(settingsId, key)`, and `SdkSecrets`' calls likewise. */
+            /** `SdkSettings.string(key)` becomes `SdkSettings.stringFromSdk(settingsId, key)`, and `SdkSecrets`' and `SdkFiles`' calls likewise. */
             private fun settingsCall(expression: IrCall, owner: IrClass, name: String): IrExpression {
                 val original = expression.symbol.owner
                 val target = owner.declarations.filterIsInstance<IrSimpleFunction>().single {
@@ -136,7 +139,7 @@ private class LoggingIrExtension(
                 }
                 val builder = DeclarationIrBuilder(pluginContext, target.symbol, expression.startOffset, expression.endOffset)
                 return builder.irCall(target.symbol).apply {
-                    arguments[0] = expression.arguments[0] // SdkSettings' or SdkSecrets' dispatch receiver
+                    arguments[0] = expression.arguments[0] // SdkSettings', SdkSecrets' or SdkFiles' dispatch receiver
                     arguments[1] = builder.irString(settingsId)
                     for (index in 1 until expression.arguments.size) arguments[index + 1] = expression.arguments[index]
                 }

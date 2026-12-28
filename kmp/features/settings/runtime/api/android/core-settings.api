@@ -1,6 +1,45 @@
 public abstract interface annotation class com/lokalapps/sdk/core/settings/CompilerSettingsApi : java/lang/annotation/Annotation {
 }
 
+public abstract class com/lokalapps/sdk/core/settings/SdkFile {
+	public final fun getTextOrNull ()Ljava/lang/String;
+}
+
+public final class com/lokalapps/sdk/core/settings/SdkFile$Found : com/lokalapps/sdk/core/settings/SdkFile {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun getText ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lokalapps/sdk/core/settings/SdkFile$NotStored : com/lokalapps/sdk/core/settings/SdkFile {
+	public static final field INSTANCE Lcom/lokalapps/sdk/core/settings/SdkFile$NotStored;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lokalapps/sdk/core/settings/SdkFile$Unavailable : com/lokalapps/sdk/core/settings/SdkFile {
+	public static final field INSTANCE Lcom/lokalapps/sdk/core/settings/SdkFile$Unavailable;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lokalapps/sdk/core/settings/SdkFiles {
+	public static final field INSTANCE Lcom/lokalapps/sdk/core/settings/SdkFiles;
+	public final fun clear (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun clearFromSdk (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun delete (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun deleteFromSdk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun keepInMemory ()V
+	public final fun names (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun namesFromSdk (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun read (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun readFromSdk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun write (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun writeFromSdk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class com/lokalapps/sdk/core/settings/SdkSecrets {
 	public static final field INSTANCE Lcom/lokalapps/sdk/core/settings/SdkSecrets;
 	public final fun clear (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

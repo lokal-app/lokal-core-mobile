@@ -1,5 +1,6 @@
 package fixture
 import com.lokalapps.sdk.core.logging.Log
+import com.lokalapps.sdk.core.settings.SdkFiles
 import com.lokalapps.sdk.core.settings.SdkSecrets
 import com.lokalapps.sdk.core.settings.SdkSettings
 
@@ -19,3 +20,6 @@ fun saveEveryTypeInCore() {
 fun clearInCore() = SdkSettings.clear()
 suspend fun saveSecretInCore(key: String, value: String?): Boolean = SdkSecrets.setString(key, value)
 suspend fun clearSecretsInCore(): Boolean = SdkSecrets.clear()
+suspend fun saveFileInCore(folder: String, name: String, text: String): Boolean = SdkFiles.write(folder, name, text)
+suspend fun deleteFileInCore(folder: String, name: String): Boolean = SdkFiles.delete(folder, name)
+suspend fun clearFilesInCore(folder: String): Boolean = SdkFiles.clear(folder)
