@@ -313,7 +313,12 @@ for (name in SdkFiles.names("reports")) {
         SdkFile.Unavailable -> Unit          // it may still be there; try again later
     }
 }
-SdkFiles.clear("reports")                    // removes every file in the folder
+```
+
+`clear` removes every file in a folder, uploaded or not. It's for when the SDK no longer wants any of them, such as at sign-out:
+
+```kotlin
+SdkFiles.clear("reports")
 ```
 
 Every function suspends: Core never makes the caller's thread wait for the file system.
